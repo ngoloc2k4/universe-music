@@ -29,6 +29,14 @@ data class UniverseSettings(
     val normalizeAudio: Boolean = true,
     val volumeDb: Int = 0,
     val infinitePlay: Boolean = true,
+    val sourceYoutubeMusic: Boolean = true,
+    val sourceYoutube: Boolean = true,
+    val sourceInvidious: Boolean = true,
+    val lyricsLrclib: Boolean = true,
+    val lyricsBetterLyrics: Boolean = true,
+    val lyricsOvh: Boolean = true,
+    val lyricsGenius: Boolean = true,
+    val lyricsYoutubeCaptions: Boolean = true,
 ) {
     val canTrack: Boolean get() = sendPlaybackData && !cookies.isEmpty()
 }

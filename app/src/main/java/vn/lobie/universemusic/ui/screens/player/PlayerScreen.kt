@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -102,6 +104,17 @@ fun PlayerScreen(
             modifier = modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .pointerInput(Unit) {
+                    var totalY = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { totalY = 0f },
+                        onDragEnd = {
+                            if (totalY < -120f) {
+                                playerViewModel.setQueueVisibility(true)
+                            }
+                        }
+                    ) { _, dragAmount -> totalY += dragAmount }
+                }
         ) {
             if (orientation == Configuration.ORIENTATION_PORTRAIT) {
                 Column(

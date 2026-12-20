@@ -74,6 +74,15 @@ fun TopPlayer(
         )
 
         val videoMode by PlayerManager.videoMode.collectAsState()
+        var seekIndicator by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableIntStateOf(0)
+        }
+        androidx.compose.runtime.LaunchedEffect(seekIndicator) {
+            if (seekIndicator != 0) {
+                kotlinx.coroutines.delay(600)
+                seekIndicator = 0
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -81,6 +90,8 @@ fun TopPlayer(
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onDoubleTap = { offset ->
+                            seekIndicator =
+                                if (offset.x < size.width / 2) -10 else 10
                             val controller =
                                 PlayerManager.currentController
                             if (controller != null) {
@@ -125,6 +136,32 @@ fun TopPlayer(
                         modifier = Modifier
                             .align(androidx.compose.ui.Alignment.BottomEnd)
                             .padding(8.dp)
+                    )
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = seekIndicator != 0,
+                    enter = androidx.compose.animation.fadeIn() +
+                        androidx.compose.animation.scaleIn(),
+                    exit = androidx.compose.animation.fadeOut(),
+                    modifier = Modifier.align(
+                        if (seekIndicator < 0) {
+                            androidx.compose.ui.Alignment.CenterStart
+                        } else {
+                            androidx.compose.ui.Alignment.CenterEnd
+                        }
+                    )
+                ) {
+                    Text(
+                        if (seekIndicator < 0) "⏪ 10s" else "10s ⏩",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier
+                            .background(
+                                androidx.compose.ui.graphics.Color.Black
+                                    .copy(alpha = 0.45f),
+                                RoundedCornerShape(24.dp)
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
                 if (fullscreen) {

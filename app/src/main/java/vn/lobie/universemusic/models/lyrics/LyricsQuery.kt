@@ -7,6 +7,7 @@ data class LyricsQuery(
     val artist: String,
     val durationMs: Long,
     val album: String = "",
+    val videoId: String = "",
 ) {
     companion object {
         fun fromSong(song: Song): LyricsQuery {
@@ -14,7 +15,8 @@ data class LyricsQuery(
             return LyricsQuery(
                 title = cleanTitle(song.title),
                 artist = cleanArtist(song.artists),
-                durationMs = durationSeconds * 1_000L
+                durationMs = durationSeconds * 1_000L,
+                videoId = song.youtubeId
             )
         }
 
