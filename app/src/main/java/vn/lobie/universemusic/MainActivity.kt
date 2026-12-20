@@ -143,7 +143,16 @@ class MainActivity : ComponentActivity() {
             DatastoreRepository(newBase).settings.first().useSpecialLanguage
         }
 
-        val context = if (useSpecialLanguage) {
+        val appLanguage = runBlocking {
+            DatastoreRepository(newBase).settings.first().appLanguage
+        }
+        val context = if (appLanguage.isNotBlank()) {
+            val locale = java.util.Locale.forLanguageTag(appLanguage)
+            java.util.Locale.setDefault(locale)
+            val config = Configuration(newBase.resources.configuration)
+            config.setLocale(locale)
+            newBase.createConfigurationContext(config)
+        } else if (useSpecialLanguage) {
             val config = Configuration(newBase.resources.configuration)
             @Suppress("UsePropertyAccessSyntax") // (From the description of setLocales) This is the preferred way for setting up the locales (instead of using the direct accessor or setLocale
             config.setLocales(LocaleList.forLanguageTags(Constants.Locale.Special.CODE))

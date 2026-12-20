@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -346,6 +347,126 @@ fun SettingsScreen(
                     }
 
                     SettingsSection(
+                        title = stringResource(R.string.account_and_region)
+                    ) {
+                        SettingsItem(
+                            title = stringResource(R.string.log_in),
+                            subtitle = stringResource(R.string.log_in_sync_subtitle),
+                            leadingIcon = info,
+                            onClick = openAuthScreen
+                        )
+                        SettingSpacer()
+                        var showLanguageDialog by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        SettingsItem(
+                            title = stringResource(R.string.app_language),
+                            subtitle = screenState.settings.appLanguage
+                                .ifBlank { stringResource(R.string.system_default) },
+                            leadingIcon = info,
+                            onClick = { showLanguageDialog = true }
+                        )
+                        if (showLanguageDialog) {
+                            val languages = listOf(
+                                "" to stringResource(R.string.system_default),
+                                "en" to "English", "vi" to "Tiếng Việt",
+                                "zh" to "中文", "hi" to "हिन्दी",
+                                "es" to "Español", "fr" to "Français",
+                                "ar" to "العربية", "bn" to "বাংলা",
+                                "pt" to "Português", "ru" to "Русский",
+                                "ur" to "اردو", "id" to "Bahasa Indonesia",
+                                "de" to "Deutsch", "ja" to "日本語",
+                                "ko" to "한국어"
+                            )
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { showLanguageDialog = false },
+                                title = { Text(stringResource(R.string.app_language)) },
+                                text = {
+                                    Column(
+                                        modifier = Modifier.verticalScroll(
+                                            rememberScrollState()
+                                        )
+                                    ) {
+                                        languages.forEach { (code, name) ->
+                                            SettingsItem(
+                                                title = name,
+                                                subtitle = code,
+                                                leadingIcon = info,
+                                                onClick = {
+                                                    settingsViewModel.updateSetting(
+                                                        PreferenceKeys.APP_LANGUAGE, code
+                                                    )
+                                                    application.getSharedPreferences(
+                                                        "app_locale",
+                                                        android.content.Context.MODE_PRIVATE
+                                                    ).edit()
+                                                        .putString("language", code)
+                                                        .apply()
+                                                    showLanguageDialog = false
+                                                    (application as? android.app.Activity)
+                                                        ?.recreate()
+                                                }
+                                            )
+                                        }
+                                    }
+                                },
+                                confirmButton = {}
+                            )
+                        }
+                        SettingSpacer()
+                        var showCountryDialog by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        SettingsItem(
+                            title = stringResource(R.string.content_country),
+                            subtitle = screenState.settings.contentCountry
+                                .ifBlank { stringResource(R.string.system_default) },
+                            leadingIcon = info,
+                            onClick = { showCountryDialog = true }
+                        )
+                        if (showCountryDialog) {
+                            val countries = listOf(
+                                "", "VN", "US", "GB", "JP", "KR", "CN",
+                                "IN", "ID", "TH", "PH", "MY", "SG", "AU",
+                                "CA", "DE", "FR", "ES", "IT", "BR", "MX",
+                                "RU", "TR", "AE", "SA", "EG", "NG", "ZA",
+                                "AR", "CL", "CO", "PL", "NL", "SE", "NO",
+                                "DK", "FI", "UA", "PK", "BD", "LK", "NP",
+                                "MM", "KH", "LA", "TW", "HK"
+                            )
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { showCountryDialog = false },
+                                title = { Text(stringResource(R.string.content_country)) },
+                                text = {
+                                    Column(
+                                        modifier = Modifier.verticalScroll(
+                                            rememberScrollState()
+                                        )
+                                    ) {
+                                        countries.forEach { code ->
+                                            SettingsItem(
+                                                title = if (code.isBlank())
+                                                    stringResource(R.string.system_default)
+                                                else java.util.Locale("", code)
+                                                    .getDisplayCountry(),
+                                                subtitle = code,
+                                                leadingIcon = info,
+                                                onClick = {
+                                                    settingsViewModel.updateSetting(
+                                                        PreferenceKeys.CONTENT_COUNTRY, code
+                                                    )
+                                                    showCountryDialog = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                },
+                                confirmButton = {}
+                            )
+                        }
+                    }
+
+                    SettingsSection(
                         title = stringResource(R.string.playback)
                     ) {
                         BooleanSettingItem(
@@ -355,6 +476,46 @@ fun SettingsScreen(
                             value = screenState.settings.useAudioOffload,
                             onToggle = settingsViewModel::updateAudioOffloadSetting
                         )
+                        SettingSpacer()
+                        BooleanSettingItem(
+                            title = stringResource(R.string.normalize_audio),
+                            subtitle = stringResource(R.string.normalize_audio_subtitle),
+                            leadingIcon = memory,
+                            value = screenState.settings.normalizeAudio,
+                            onToggle = {
+                                settingsViewModel.updateSetting(
+                                    PreferenceKeys.NORMALIZE_AUDIO, it
+                                )
+                                vn.lobie.universemusic.core.managers.PlayerManager
+                                    .applyAudioSettings(
+                                        it, screenState.settings.volumeDb
+                                    )
+                            }
+                        )
+                        SettingSpacer()
+                        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Text(
+                                stringResource(
+                                    R.string.volume_db,
+                                    screenState.settings.volumeDb
+                                )
+                            )
+                            androidx.compose.material3.Slider(
+                                value = screenState.settings.volumeDb.toFloat(),
+                                onValueChange = { value ->
+                                    val db = value.toInt()
+                                    settingsViewModel.updateSetting(
+                                        PreferenceKeys.VOLUME_DB, db
+                                    )
+                                    vn.lobie.universemusic.core.managers.PlayerManager
+                                        .applyAudioSettings(
+                                            screenState.settings.normalizeAudio, db
+                                        )
+                                },
+                                valueRange = -12f..12f,
+                                steps = 23
+                            )
+                        }
                     }
 
                     SettingsSection(

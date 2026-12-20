@@ -61,6 +61,10 @@ class DatastoreRepository(private val context: Context) {
         val DOWNLOAD_LOCATION = stringPreferencesKey(Constants.Datastore.DOWNLOAD_LOCATION)
         val PLAYLIST_DISPLAY = stringPreferencesKey(Constants.Datastore.PLAYLIST_DISPLAY)
         val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val CONTENT_COUNTRY = stringPreferencesKey("content_country")
+        val NORMALIZE_AUDIO = booleanPreferencesKey("normalize_audio")
+        val VOLUME_DB = intPreferencesKey("volume_db")
     }
 
     /** Recent search queries, newest first, capped at 20. */
@@ -152,6 +156,10 @@ class DatastoreRepository(private val context: Context) {
             themeMode = themeMode,
             downloadLocation = downloadLocation,
             playlistDisplay = playlistDisplay,
+            appLanguage = it[PreferenceKeys.APP_LANGUAGE] ?: "",
+            contentCountry = it[PreferenceKeys.CONTENT_COUNTRY] ?: "",
+            normalizeAudio = it[PreferenceKeys.NORMALIZE_AUDIO] ?: true,
+            volumeDb = it[PreferenceKeys.VOLUME_DB] ?: 0,
         )
     }
 

@@ -272,9 +272,20 @@ class PlaybackService : MediaLibraryService() {
             val settings = datastoreRepository.getSettings()
             withContext(Dispatchers.Main) {
                 PlayerManager.setInitialVolume(settings.appVolume)
+                normalizeAudio = settings.normalizeAudio
+                volumeDb = settings.volumeDb
                 applyAppVolume(settings.appVolume)
             }
         }
+    }
+
+    @Volatile var normalizeAudio: Boolean = true
+    @Volatile var volumeDb: Int = 0
+
+    fun applyAudioSettings(normalize: Boolean, db: Int) {
+        normalizeAudio = normalize
+        volumeDb = db.coerceIn(-12, 12)
+        applyAppVolume(currentVolumePercent)
     }
 
     fun applyAppVolume(volumePercent: Int) {
@@ -284,10 +295,17 @@ class PlaybackService : MediaLibraryService() {
         )
         if (!::player.isInitialized) return
 
+        // Fixed dB offset on top of the percent volume; when
+        // normalization is on, LoudnessEnhancer below evens out
+        // loud/quiet tracks toward the same target.
+        val dbFactor = Math.pow(10.0, volumeDb / 20.0).toFloat()
         if (currentVolumePercent <= Constants.Player.Volume.BOOST_THRESHOLD) {
-            player.volume = currentVolumePercent / 100f
+            player.volume = (currentVolumePercent / 100f * dbFactor)
+                .coerceIn(0f, 1f)
             try {
-                loudnessEnhancer?.setTargetGain(0)
+                loudnessEnhancer?.setTargetGain(
+                    if (normalizeAudio) volumeDb * 100 else 0
+                )
                 loudnessEnhancer?.enabled = true
             } catch (e: Exception) {
                 printe(
