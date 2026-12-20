@@ -221,4 +221,23 @@
     <string name="normalize_audio">Cân bằng âm lượng</string>
     <string name="normalize_audio_subtitle">Làm đều các bài to và nhỏ</string>
     <string name="volume_db">Độ lệch âm lượng: %1$d dB</string>
+    <string name="good_morning">Chào buổi sáng</string>
+    <string name="good_afternoon">Chào buổi chiều</string>
+    <string name="good_evening">Chào buổi tối</string>
+    <string name="loading_recommendations">Đang tải gợi ý…</string>
+    <string name="your_playlists">Danh sách phát của bạn</string>
+    <string name="search_filter_all">Tất cả</string>
+    <string name="search_filter_music">Nhạc</string>
+    <string name="search_history">Tìm kiếm gần đây</string>
+    <string name="clear_search_history">Xóa tất cả</string>
+    <string name="live_log_server">Máy chủ log trực tiếp (HTTP)</string>
+    <string name="live_log_server_subtitle">Phát chẩn đoán trên mạng nội bộ để gỡ lỗi trực tiếp</string>
+    <string name="copy_log_address">Sao chép địa chỉ log</string>
+    <string name="copy_log_address_local">Sao chép địa chỉ log local</string>
+    <string name="copy_log_address_online">Sao chép địa chỉ log online</string>
+    <string name="log_address_copied">Đã sao chép địa chỉ log</string>
+    <string name="show_log_qr">Hiện mã QR log</string>
+    <string name="show_log_qr_subtitle">Quét để mở log chẩn đoán trực tiếp</string>
+    <string name="video_mode">Video</string>
+    <string name="video_quality">Chất lượng video</string>
 </resources>
