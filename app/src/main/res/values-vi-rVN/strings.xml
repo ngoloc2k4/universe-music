@@ -212,6 +212,7 @@
     <string name="github_setting_item_title">Kho lưu trữ GitHub</string>
     <string name="github_setting_item_subtitle">Xem mã nguồn, báo cáo lỗi và đánh giá một sao nếu bạn yêu thích nó</string>
     <string name="song_unavailable_message">Bài hát không khả dụng</string>
+    <string name="video_fallback_audio_only">Video lỗi, đang phát chỉ nhạc</string>
     <string name="all">Tất cả</string>
     <string name="account_and_region">Tài khoản và khu vực</string>
     <string name="log_in_sync_subtitle">Đăng nhập để đồng bộ với tài khoản của bạn</string>

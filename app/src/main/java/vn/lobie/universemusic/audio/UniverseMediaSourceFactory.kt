@@ -45,6 +45,20 @@ class UniverseMediaSourceFactory(
 
     private val formatsCache = ConcurrentHashMap<String, StreamFormats>()
 
+    /**
+     * Track forced to audio-only after a container/decoder error in
+     * video mode. Per track, so the next song still gets video and
+     * the user's video toggle is left untouched.
+     */
+    @Volatile
+    private var audioOnlyVideoId: String? = null
+
+    fun forceAudioOnly(youtubeId: String) {
+        audioOnlyVideoId = youtubeId
+    }
+
+    private val loggedCacheKeys = ConcurrentHashMap<String, String>()
+
     private val resolvingFactory = ResolvingDataSource.Factory(
         cacheDataSourceFactory
     ) { dataSpec -> resolve(dataSpec) }
@@ -84,8 +98,11 @@ class UniverseMediaSourceFactory(
         }
 
         // Music-only: do not even open the video stream.
-        // Toggling video on rebuilds the current source.
-        return if (PlayerManager.videoMode.value) {
+        // Toggling video on rebuilds the current source. A track
+        // that already failed in video mode stays audio-only.
+        return if (PlayerManager.videoMode.value &&
+            song.youtubeId != audioOnlyVideoId
+        ) {
             MergingMediaSource(source("audio"), source("video"))
         } else {
             source("audio")
@@ -113,22 +130,38 @@ class UniverseMediaSourceFactory(
             )
         }.also { formatsCache[videoId] = it }
 
-        val url = if (kind == "audio" || formats.videos.isEmpty()) {
-            formats.audioUrl
+        // The cache key set here must name the exact encoding:
+        // the child item's key only says audio/video, and sharing
+        // it across renditions poisoned the cache after a quality
+        // or codec switch (malformed container on the next play).
+        // Entries under the old shared key are simply orphaned.
+        val rendition = if (kind == "audio" || formats.videos.isEmpty()) {
+            null
         } else {
             val quality = PlayerManager.videoQuality.value
             val maxHeight = if (quality == VideoQuality.AUTO) 360 else quality.maxHeight
-            val rendition = formats.videos
+            formats.videos
                 .filter { it.height <= maxHeight }
                 .maxByOrNull { it.height }
                 ?: formats.videos.minByOrNull { it.height }
-            rendition?.url ?: formats.audioUrl
+        }
+        val url = rendition?.url ?: formats.audioUrl
+        val formatCacheKey = if (rendition != null) {
+            StreamFormats.videoCacheKey(videoId, rendition)
+        } else {
+            StreamFormats.audioCacheKey(videoId, formats.audioMimeType)
+        }
+        if (loggedCacheKeys.put(cacheKey, formatCacheKey) != formatCacheKey) {
+            LogHelper.printd("Stream cache key: $formatCacheKey")
         }
         val resolvedUri = if (url.startsWith("/")) {
             android.net.Uri.fromFile(File(url))
         } else {
             url.toUri()
         }
-        return dataSpec.buildUpon().setUri(resolvedUri).build()
+        return dataSpec.buildUpon()
+            .setUri(resolvedUri)
+            .setKey(formatCacheKey)
+            .build()
     }
 }
