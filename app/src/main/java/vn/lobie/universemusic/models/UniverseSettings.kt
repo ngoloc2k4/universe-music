@@ -28,6 +28,7 @@ data class UniverseSettings(
     val contentCountry: String = "",
     val normalizeAudio: Boolean = true,
     val volumeDb: Int = 0,
+    val infinitePlay: Boolean = true,
 ) {
     val canTrack: Boolean get() = sendPlaybackData && !cookies.isEmpty()
 }

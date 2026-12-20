@@ -242,4 +242,6 @@
     <string name="video_quality">Chất lượng video</string>
     <string name="play_history">Lịch sử đã phát</string>
     <string name="no_play_history">Chưa phát bài nào</string>
+    <string name="infinite_play">Phát vô hạn</string>
+    <string name="infinite_play_subtitle">Tiếp tục gợi ý bài khi hàng đợi sắp hết</string>
 </resources>

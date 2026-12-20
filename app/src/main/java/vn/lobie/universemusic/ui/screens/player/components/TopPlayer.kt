@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -76,6 +78,25 @@ fun TopPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height)
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = { offset ->
+                            val controller =
+                                PlayerManager.currentController
+                            if (controller != null) {
+                                val delta = if (offset.x < size.width / 2) {
+                                    -10_000L
+                                } else {
+                                    10_000L
+                                }
+                                controller.seekTo(
+                                    (controller.currentPosition + delta)
+                                        .coerceAtLeast(0L)
+                                )
+                            }
+                        }
+                    )
+                }
         ) {
             if (!isLyricsShown && videoMode) {
                 var fullscreen by androidx.compose.runtime.remember {

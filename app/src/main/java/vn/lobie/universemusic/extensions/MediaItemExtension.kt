@@ -26,7 +26,11 @@ fun MediaItem?.toSong(): Song {
         youtubeId = this?.mediaId.toStringOrEmpty(),
         title = this?.mediaMetadata?.title.toStringOrEmpty(),
         artists = this?.mediaMetadata?.artist.toStringOrEmpty(),
-        thumbnailHref = this?.mediaMetadata?.artworkUri.toString(), // TODO handle if not href
+        thumbnailHref = this?.mediaMetadata?.artworkUri?.toString()
+            ?.takeIf { it.isNotBlank() && it != "null" }
+            ?: this?.mediaId?.takeIf { it.isNotBlank() }
+                ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+            ?: "",
         duration = extras?.getString(Constants.ExoPlayer.SongMetadata.DURATION).toStringOrEmpty(),
         isExplicit = extras?.getLong(MediaConstants.EXTRAS_KEY_IS_EXPLICIT) == MediaConstants.EXTRAS_VALUE_ATTRIBUTE_PRESENT,
         isLiked = this?.mediaMetadata?.isLiked,

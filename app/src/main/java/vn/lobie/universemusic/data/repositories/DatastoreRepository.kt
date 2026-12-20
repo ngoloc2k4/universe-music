@@ -66,6 +66,7 @@ class DatastoreRepository(private val context: Context) {
         val NORMALIZE_AUDIO = booleanPreferencesKey("normalize_audio")
         val VOLUME_DB = intPreferencesKey("volume_db")
         val PLAY_HISTORY = stringPreferencesKey("play_history")
+        val INFINITE_PLAY = booleanPreferencesKey("infinite_play")
     }
 
     /** Recent search queries, newest first, capped at 20. */
@@ -187,6 +188,7 @@ class DatastoreRepository(private val context: Context) {
             contentCountry = it[PreferenceKeys.CONTENT_COUNTRY] ?: "",
             normalizeAudio = it[PreferenceKeys.NORMALIZE_AUDIO] ?: true,
             volumeDb = it[PreferenceKeys.VOLUME_DB] ?: 0,
+            infinitePlay = it[PreferenceKeys.INFINITE_PLAY] ?: true,
         )
     }
 

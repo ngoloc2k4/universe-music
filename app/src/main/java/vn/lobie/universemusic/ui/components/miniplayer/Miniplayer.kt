@@ -1,6 +1,9 @@
 package vn.lobie.universemusic.ui.components.miniplayer
 
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -115,10 +118,33 @@ fun MiniPlayer(
             modifier = Modifier.size(50.dp),
         )
 
+        var swipeOffset by remember {
+            androidx.compose.runtime.mutableFloatStateOf(0f)
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 8.dp)
+                .offset {
+                    androidx.compose.ui.unit.IntOffset(
+                        swipeOffset.toInt(), 0
+                    )
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            when {
+                                swipeOffset < -80f -> onSkipNext()
+                                swipeOffset > 80f -> onSkipPrevious()
+                            }
+                            swipeOffset = 0f
+                        },
+                        onDragCancel = { swipeOffset = 0f }
+                    ) { _, dragAmount ->
+                        swipeOffset = (swipeOffset + dragAmount)
+                            .coerceIn(-160f, 160f)
+                    }
+                },
             verticalArrangement = Arrangement.Center,
         ) {
             Text(

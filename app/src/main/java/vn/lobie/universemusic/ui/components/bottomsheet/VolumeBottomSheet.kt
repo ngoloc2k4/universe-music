@@ -20,6 +20,8 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -125,6 +127,87 @@ fun VolumeBottomSheet(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Audio balancing / offload, synced with Settings
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val repository = androidx.compose.runtime.remember {
+                vn.lobie.universemusic.data.repositories.DatastoreRepository(context)
+            }
+            val settings by repository.settings.collectAsStateWithLifecycle(
+                initialValue = null
+            )
+            settings?.let { current ->
+                Spacer(modifier = Modifier.height(20.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.normalize_audio))
+                    androidx.compose.material3.Switch(
+                        checked = current.normalizeAudio,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                repository.save(
+                                    vn.lobie.universemusic.data.repositories
+                                        .DatastoreRepository.PreferenceKeys
+                                        .NORMALIZE_AUDIO,
+                                    enabled
+                                )
+                            }
+                            vn.lobie.universemusic.core.managers.PlayerManager
+                                .applyAudioSettings(enabled, current.volumeDb)
+                        }
+                    )
+                }
+                if (current.normalizeAudio) {
+                    Text(
+                        stringResource(R.string.volume_db, current.volumeDb),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Slider(
+                        value = current.volumeDb.toFloat(),
+                        onValueChange = { value ->
+                            val db = value.toInt()
+                            scope.launch {
+                                repository.save(
+                                    vn.lobie.universemusic.data.repositories
+                                        .DatastoreRepository.PreferenceKeys
+                                        .VOLUME_DB,
+                                    db
+                                )
+                            }
+                            vn.lobie.universemusic.core.managers.PlayerManager
+                                .applyAudioSettings(true, db)
+                        },
+                        valueRange = -12f..12f,
+                        steps = 23,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.enable_audio_offload))
+                    androidx.compose.material3.Switch(
+                        checked = current.useAudioOffload,
+                        onCheckedChange = { enabled ->
+                            scope.launch {
+                                repository.save(
+                                    vn.lobie.universemusic.data.repositories
+                                        .DatastoreRepository.PreferenceKeys
+                                        .USE_AUDIO_OFFLOAD,
+                                    enabled
+                                )
+                            }
+                        }
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
