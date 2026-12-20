@@ -494,6 +494,18 @@ fun SettingsScreen(
                                     )
                             }
                         )
+                        SettingSpacer()
+                        BooleanSettingItem(
+                            title = stringResource(R.string.infinite_play),
+                            subtitle = stringResource(R.string.infinite_play_subtitle),
+                            leadingIcon = memory,
+                            value = screenState.settings.infinitePlay,
+                            onToggle = {
+                                settingsViewModel.updateSetting(
+                                    PreferenceKeys.INFINITE_PLAY, it
+                                )
+                            }
+                        )
                         if (screenState.settings.normalizeAudio) {
                         SettingSpacer()
                         Column(modifier = Modifier.padding(horizontal = 16.dp)) {

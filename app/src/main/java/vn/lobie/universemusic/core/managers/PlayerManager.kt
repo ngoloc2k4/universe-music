@@ -494,8 +494,16 @@ object PlayerManager {
                 controller.currentMediaItemIndex
             if (remaining in 0..Constants.Player.MIX_LOAD_MORE_THRESHOLD) {
                 val videoId = _currentSongId.value
-                if (!videoId.isNullOrBlank()) {
-                    startMix(videoId = videoId, replaceQueue = false)
+                val context = appContext
+                if (!videoId.isNullOrBlank() && context != null) {
+                    scope.launch {
+                        val enabled = runCatching {
+                            datastore(context).getSettings().infinitePlay
+                        }.getOrDefault(true)
+                        if (enabled) {
+                            startMix(videoId = videoId, replaceQueue = false)
+                        }
+                    }
                 }
             }
             return

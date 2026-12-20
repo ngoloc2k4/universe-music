@@ -81,7 +81,12 @@ data class Song(
                         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                         .setIsBrowsable(false)
                         .setIsPlayable(true)
-                        .setArtworkUri((thumbnailPath ?: thumbnailHref).toUri())
+                        .setArtworkUri(
+                            (thumbnailPath ?: thumbnailHref
+                                .takeIf { it.isNotBlank() && it != "null" }
+                                ?: "https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg"
+                            ).toUri()
+                        )
                         .setUserRating(rating)
                         .setExtras(extras)
                         .build()

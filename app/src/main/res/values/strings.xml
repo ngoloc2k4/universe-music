@@ -256,4 +256,6 @@
     <string name="volume_db">Volume offset: %1$d dB</string>
     <string name="play_history">Play history</string>
     <string name="no_play_history">No songs played yet</string>
+    <string name="infinite_play">Infinite play</string>
+    <string name="infinite_play_subtitle">Keep suggesting songs when the queue is nearly finished</string>
 </resources>
