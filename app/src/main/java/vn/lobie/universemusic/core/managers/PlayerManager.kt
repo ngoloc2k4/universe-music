@@ -140,7 +140,16 @@ object PlayerManager {
         val item = controller.currentMediaItem ?: return
         val position = controller.currentPosition
         val wasPlaying = controller.isPlaying
-        controller.replaceMediaItem(index, item)
+        val rebuilt = androidx.media3.common.MediaItem.Builder()
+            .setUri(item.localConfiguration?.uri)
+            .setMediaId(item.mediaId)
+            .setMediaMetadata(item.mediaMetadata)
+            .build()
+        vn.lobie.universemusic.core.helpers.LogHelper.printd(
+            "Rebuilding source videoMode=${_videoMode.value} " +
+                "quality=${_videoQuality.value.label}"
+        )
+        controller.replaceMediaItem(index, rebuilt)
         controller.seekTo(index, position)
         controller.prepare()
         if (wasPlaying) controller.play()
