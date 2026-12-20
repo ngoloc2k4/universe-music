@@ -212,4 +212,5 @@
     <string name="github_setting_item_title">Kho lưu trữ GitHub</string>
     <string name="github_setting_item_subtitle">Xem mã nguồn, báo cáo lỗi và đánh giá một sao nếu bạn yêu thích nó</string>
     <string name="song_unavailable_message">Bài hát không khả dụng</string>
+    <string name="all">Tất cả</string>
 </resources>

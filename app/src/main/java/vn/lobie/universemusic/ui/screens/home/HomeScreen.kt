@@ -66,7 +66,6 @@ import vn.lobie.universemusic.models.PlaylistInfo
 import vn.lobie.universemusic.models.enums.PlaylistDisplay
 import vn.lobie.universemusic.ui.components.ErrorMessage
 import vn.lobie.universemusic.ui.components.LoadingAnimation
-import vn.lobie.universemusic.ui.components.LoginBanner
 import vn.lobie.universemusic.ui.components.ScreenHeader
 import vn.lobie.universemusic.ui.components.bottomsheet.PlaylistCreationBottomSheet
 import vn.lobie.universemusic.ui.components.materialu.MaterialUButton
@@ -228,11 +227,6 @@ fun HomeScreen(
                         ) {
                             val topbar: @Composable () -> Unit = {
                                 Column {
-                                    if (!loggedIn.isLoggedIn) {
-                                        LoginBanner(
-                                            onLoginPressed = onLoginPressed
-                                        )
-                                    }
                                     DashboardShelves(
                                         shelves = uiState.shelves,
                                         loading = uiState.shelvesLoading
@@ -419,7 +413,42 @@ fun DashboardShelves(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
-        shelves.forEach { shelf ->
+        var selectedMood by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf<String?>(null)
+        }
+        if (shelves.isNotEmpty()) {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    androidx.compose.material3.FilterChip(
+                        selected = selectedMood == null,
+                        onClick = { selectedMood = null },
+                        label = { Text(stringResource(R.string.all)) }
+                    )
+                }
+                rowItemsIndexed(
+                    items = shelves.drop(1),
+                    key = { _, shelf -> shelf.title }
+                ) { _, shelf ->
+                    androidx.compose.material3.FilterChip(
+                        selected = selectedMood == shelf.title,
+                        onClick = {
+                            selectedMood =
+                                if (selectedMood == shelf.title) null
+                                else shelf.title
+                        },
+                        label = { Text(shelf.title) }
+                    )
+                }
+            }
+        }
+        val visibleShelves = if (selectedMood == null) shelves
+            else shelves.filter {
+                it.title == selectedMood || it == shelves.firstOrNull()
+            }
+        visibleShelves.forEachIndexed { shelfIndex, shelf ->
             Text(
                 shelf.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -427,7 +456,47 @@ fun DashboardShelves(
                     start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp
                 )
             )
-            LazyRow(
+            if (shelfIndex % 3 == 1) {
+                shelf.songs.take(4).forEach { song ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                PlayerManager.requestPlayerOpen()
+                                PlayerManager.playMix(song)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            model = song.thumbnailHref,
+                            contentDescription = song.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .width(56.dp)
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Column(
+                            modifier = Modifier.padding(start = 12.dp)
+                        ) {
+                            Text(
+                                song.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                song.artists,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            } else LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -437,7 +506,7 @@ fun DashboardShelves(
                 ) { index, song ->
                     Card(
                         modifier = Modifier
-                            .width(160.dp)
+                            .width(if (shelfIndex % 3 == 2) 240.dp else 160.dp)
                             .clickable {
                                 PlayerManager.requestPlayerOpen()
                                 PlayerManager.playQueue(
@@ -453,7 +522,7 @@ fun DashboardShelves(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(120.dp)
+                                    .height(if (shelfIndex % 3 == 2) 160.dp else 120.dp)
                                     .clip(RoundedCornerShape(12.dp))
                             )
                             Text(
