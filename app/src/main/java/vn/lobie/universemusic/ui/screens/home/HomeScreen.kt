@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -157,6 +158,94 @@ fun HomeScreen(
                             )
                         }
 
+
+                        var showHistory by androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        FilledIconButton(
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
+                            ),
+                            shapes = IconButtonDefaults.shapes(),
+                            onClick = { showHistory = true }
+                        ) {
+                            Text("◷")
+                        }
+                        if (showHistory) {
+                            val historyContext =
+                                androidx.compose.ui.platform.LocalContext.current
+                            val history by androidx.compose.runtime.remember {
+                                vn.lobie.universemusic.data.repositories
+                                    .DatastoreRepository(historyContext)
+                                    .playHistory
+                            }.collectAsStateWithLifecycle(initialValue = emptyList())
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { showHistory = false },
+                                title = {
+                                    Text(stringResource(R.string.play_history))
+                                },
+                                text = {
+                                    Column(
+                                        modifier = Modifier.verticalScroll(
+                                            androidx.compose.foundation.rememberScrollState()
+                                        )
+                                    ) {
+                                        if (history.isEmpty()) {
+                                            Text(stringResource(R.string.no_play_history))
+                                        }
+                                        history.forEach { entry ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        showHistory = false
+                                                        PlayerManager.requestPlayerOpen()
+                                                        PlayerManager.playMix(
+                                                            vn.lobie.universemusic.models.Song(
+                                                                youtubeId = entry[0],
+                                                                title = entry.getOrElse(1) { "" },
+                                                                artists = entry.getOrElse(2) { "" },
+                                                                thumbnailHref = entry.getOrElse(3) { "" }
+                                                            )
+                                                        )
+                                                    }
+                                                    .padding(vertical = 8.dp),
+                                                verticalAlignment =
+                                                    androidx.compose.ui.Alignment.CenterVertically
+                                            ) {
+                                                AsyncImage(
+                                                    model = entry.getOrElse(3) { "" },
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .width(48.dp)
+                                                        .height(48.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                )
+                                                Column(
+                                                    modifier = Modifier.padding(start = 12.dp)
+                                                ) {
+                                                    Text(
+                                                        entry.getOrElse(1) { "" },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        entry.getOrElse(2) { "" },
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                confirmButton = {}
+                            )
+                        }
 
                         FilledIconButton(
                             colors = IconButtonDefaults.filledIconButtonColors(

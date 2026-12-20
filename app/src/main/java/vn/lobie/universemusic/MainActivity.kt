@@ -143,9 +143,12 @@ class MainActivity : ComponentActivity() {
             DatastoreRepository(newBase).settings.first().useSpecialLanguage
         }
 
-        val appLanguage = runBlocking {
-            DatastoreRepository(newBase).settings.first().appLanguage
-        }
+        val appLanguage = newBase.getSharedPreferences(
+            "app_locale", android.content.Context.MODE_PRIVATE
+        ).getString("language", "")?.takeIf { it.isNotBlank() }
+            ?: runBlocking {
+                DatastoreRepository(newBase).settings.first().appLanguage
+            }
         val context = if (appLanguage.isNotBlank()) {
             val locale = java.util.Locale.forLanguageTag(appLanguage)
             java.util.Locale.setDefault(locale)

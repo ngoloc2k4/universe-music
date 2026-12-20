@@ -89,6 +89,26 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                     (if (vi) "nhạc ru ngủ" else "sleep music"),
                 (if (vi) "Tập luyện" else "Workout") to
                     (if (vi) "nhạc tập gym" else "workout music"),
+                (if (vi) "Vui vẻ" else "Feel good") to
+                    (if (vi) "nhạc vui tươi yêu đời" else "feel good songs"),
+                (if (vi) "Đi đường" else "Commute") to
+                    (if (vi) "nhạc nghe khi lái xe" else "driving songs"),
+                (if (vi) "Buồn" else "Sad") to
+                    (if (vi) "nhạc buồn tâm trạng" else "sad songs"),
+                (if (vi) "Acoustic" else "Acoustic") to
+                    (if (vi) "nhạc acoustic nhẹ nhàng" else "acoustic songs"),
+                (if (vi) "Rock" else "Rock") to
+                    (if (vi) "nhạc rock hay nhất" else "best rock songs"),
+                (if (vi) "Jazz" else "Jazz") to
+                    (if (vi) "nhạc jazz thư giãn" else "jazz music"),
+                (if (vi) "EDM" else "EDM") to
+                    (if (vi) "nhạc edm sôi động" else "edm hits"),
+                (if (vi) "Nhạc xưa" else "Classics") to
+                    (if (vi) "nhạc xưa bất hủ" else "classic hits"),
+                (if (vi) "Mới phát hành" else "New releases") to
+                    (if (vi) "nhạc mới phát hành" else "new music releases"),
+                (if (vi) "Top nghệ sĩ" else "Top artists") to
+                    (if (vi) "ca sĩ nổi tiếng nhất" else "top artists songs"),
             )
             // Per-shelf session cache: shelves already loaded show
             // instantly; only missing ones are fetched again, so a

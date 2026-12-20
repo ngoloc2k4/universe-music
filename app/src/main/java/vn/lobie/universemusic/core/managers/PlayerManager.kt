@@ -69,6 +69,20 @@ object PlayerManager {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             _currentSongId.value = mediaItem?.mediaId
             maybeLoadMoreMix()
+            val context = appContext
+            if (context != null && mediaItem != null) {
+                val meta = mediaItem.mediaMetadata
+                scope.launch {
+                    runCatching {
+                        datastore(context).addPlayHistory(
+                            id = mediaItem.mediaId,
+                            title = meta.title?.toString().orEmpty(),
+                            artists = meta.artist?.toString().orEmpty(),
+                            thumbnail = meta.artworkUri?.toString().orEmpty()
+                        )
+                    }
+                }
+            }
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {

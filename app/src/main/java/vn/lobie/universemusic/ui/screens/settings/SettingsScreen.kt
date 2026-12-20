@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -356,6 +357,7 @@ fun SettingsScreen(
                             onClick = openAuthScreen
                         )
                         SettingSpacer()
+                        val context = LocalContext.current
                         var showLanguageDialog by androidx.compose.runtime.remember {
                             androidx.compose.runtime.mutableStateOf(false)
                         }
@@ -403,7 +405,7 @@ fun SettingsScreen(
                                                         .putString("language", code)
                                                         .apply()
                                                     showLanguageDialog = false
-                                                    (application as? android.app.Activity)
+                                                    (context as? android.app.Activity)
                                                         ?.recreate()
                                                 }
                                             )
@@ -492,6 +494,7 @@ fun SettingsScreen(
                                     )
                             }
                         )
+                        if (screenState.settings.normalizeAudio) {
                         SettingSpacer()
                         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(
@@ -515,6 +518,7 @@ fun SettingsScreen(
                                 valueRange = -12f..12f,
                                 steps = 23
                             )
+                        }
                         }
                     }
 

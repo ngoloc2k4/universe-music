@@ -1,7 +1,7 @@
 package vn.lobie.universemusic.ui.components.miniplayer
 
 import android.app.Application
-import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -178,22 +178,15 @@ fun ExpandablePlayer(
             }
         }
 
-        PredictiveBackHandler(
+        // Plain back handling: predictive-back preview left the
+        // player half-hidden and then exited to Home on release.
+        BackHandler(
             enabled = state.currentValue == PlayerAnchor.Expanded ||
                     state.targetValue == PlayerAnchor.Expanded
-        ) { events ->
-            try {
-                state.anchoredDrag {
-                    events.collect { event ->
-                        dragTo(collapsedPx * event.progress)
-                    }
-                }
-            } catch (e: CancellationException) {
-                state.animateTo(PlayerAnchor.Expanded, expandSpec)
-                throw e
+        ) {
+            scope.launch {
+                state.animateTo(PlayerAnchor.Collapsed, collapseSpec)
             }
-
-            state.animateTo(PlayerAnchor.Collapsed, collapseSpec)
         }
 
         if (isVisible) {
