@@ -85,20 +85,28 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 (if (vi) "Tập luyện" else "Workout") to
                     (if (vi) "nhạc tập gym" else "workout music"),
             )
-            // Session cache: returning to Home does not reload.
-            cachedShelves?.let { cached ->
+            // Per-shelf session cache: shelves already loaded show
+            // instantly; only missing ones are fetched again, so a
+            // flaky first load does not leave gaps all session.
+            val cached = synchronized(cachedShelves) { cachedShelves.toMap() }
+            if (cached.isNotEmpty()) {
                 _uiState.update {
-                    it.copy(shelves = cached, shelvesLoading = false)
+                    it.copy(
+                        shelves = cached.entries.sortedBy { e -> e.key }
+                            .map { e -> e.value },
+                        shelvesLoading = cached.size < queries.size
+                    )
                 }
-                return@launch
+                if (cached.size >= queries.size) return@launch
             }
             val dataSource = SongDataSource()
             // Load up to 4 shelves in parallel; each shelf appears
             // as soon as it finishes, kept in query order.
             val gate = Semaphore(4)
-            val done = mutableMapOf<Int, HomeShelf>()
+            val done = cached.toMutableMap()
             queries.mapIndexed { index, (title, query) ->
                 async {
+                    if (index in cached) return@async
                     gate.withPermit {
                         val songs = runCatching { dataSource.search(query) }
                             .getOrNull().orEmpty()
@@ -115,6 +123,9 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                             .take(12)
                         if (songs.isNotEmpty()) {
                             synchronized(done) { done[index] = HomeShelf(title, songs) }
+                            synchronized(cachedShelves) {
+                                cachedShelves[index] = HomeShelf(title, songs)
+                            }
                             val ordered = synchronized(done) {
                                 done.entries.sortedBy { it.key }.map { it.value }
                             }
@@ -126,7 +137,6 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             val shelves = synchronized(done) {
                 done.entries.sortedBy { it.key }.map { it.value }
             }
-            if (shelves.isNotEmpty()) cachedShelves = shelves
             _uiState.update {
                 it.copy(shelves = shelves, shelvesLoading = false)
             }
@@ -397,8 +407,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
     }
 
     companion object {
-        @Volatile
-        private var cachedShelves: List<HomeShelf>? = null
+        private val cachedShelves = mutableMapOf<Int, HomeShelf>()
 
         fun Factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {
