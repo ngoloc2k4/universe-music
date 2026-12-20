@@ -254,4 +254,6 @@
     <string name="normalize_audio">Normalize volume</string>
     <string name="normalize_audio_subtitle">Even out loud and quiet tracks</string>
     <string name="volume_db">Volume offset: %1$d dB</string>
+    <string name="play_history">Play history</string>
+    <string name="no_play_history">No songs played yet</string>
 </resources>

@@ -65,6 +65,7 @@ class DatastoreRepository(private val context: Context) {
         val CONTENT_COUNTRY = stringPreferencesKey("content_country")
         val NORMALIZE_AUDIO = booleanPreferencesKey("normalize_audio")
         val VOLUME_DB = intPreferencesKey("volume_db")
+        val PLAY_HISTORY = stringPreferencesKey("play_history")
     }
 
     /** Recent search queries, newest first, capped at 20. */
@@ -95,6 +96,32 @@ class DatastoreRepository(private val context: Context) {
                 ?.filter { it.isNotBlank() && it != query }
                 ?: emptyList()
             prefs[PreferenceKeys.SEARCH_HISTORY] = current.joinToString("\n")
+        }
+    }
+
+    /** Played songs, newest first: id|title|artists|thumbnail. */
+    val playHistory: Flow<List<List<String>>> =
+        context.dataStore.data.map {
+            it[PreferenceKeys.PLAY_HISTORY]
+                ?.split("\n")?.filter { line -> line.isNotBlank() }
+                ?.map { line -> line.split("|") }
+                ?: emptyList()
+        }
+
+    suspend fun addPlayHistory(
+        id: String, title: String, artists: String, thumbnail: String
+    ) {
+        if (id.isBlank() || title.isBlank()) return
+        fun clean(s: String) = s.replace("|", " ").replace("\n", " ")
+        val entry = listOf(id, clean(title), clean(artists), clean(thumbnail))
+            .joinToString("|")
+        context.dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.PLAY_HISTORY]
+                ?.split("\n")
+                ?.filter { it.isNotBlank() && !it.startsWith("$id|") }
+                ?: emptyList()
+            prefs[PreferenceKeys.PLAY_HISTORY] =
+                (listOf(entry) + current).take(100).joinToString("\n")
         }
     }
 

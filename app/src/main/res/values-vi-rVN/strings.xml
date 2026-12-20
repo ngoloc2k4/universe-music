@@ -240,4 +240,6 @@
     <string name="show_log_qr_subtitle">Quét để mở log chẩn đoán trực tiếp</string>
     <string name="video_mode">Video</string>
     <string name="video_quality">Chất lượng video</string>
+    <string name="play_history">Lịch sử đã phát</string>
+    <string name="no_play_history">Chưa phát bài nào</string>
 </resources>

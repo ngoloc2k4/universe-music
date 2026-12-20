@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -76,7 +78,42 @@ fun TopPlayer(
                 .height(height)
         ) {
             if (!isLyricsShown && videoMode) {
-                VideoSurface(modifier = Modifier.fillMaxSize())
+                var fullscreen by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(false)
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { fullscreen = true }
+                ) {
+                    VideoSurface(modifier = Modifier.fillMaxSize())
+                    val quality by PlayerManager.videoQuality.collectAsState()
+                    Text(
+                        quality.name,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.BottomEnd)
+                            .padding(8.dp)
+                    )
+                }
+                if (fullscreen) {
+                    androidx.compose.ui.window.Dialog(
+                        onDismissRequest = { fullscreen = false },
+                        properties = androidx.compose.ui.window.DialogProperties(
+                            usePlatformDefaultWidth = false
+                        )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable { fullscreen = false }
+                        ) {
+                            VideoSurface(modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
             } else if (!isLyricsShown) {
                 Thumbnail(
                     href = currentSong?.thumbnailHref.toString(),
