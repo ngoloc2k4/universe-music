@@ -259,4 +259,12 @@
     <string name="no_play_history">No songs played yet</string>
     <string name="infinite_play">Infinite play</string>
     <string name="infinite_play_subtitle">Keep suggesting songs when the queue is nearly finished</string>
+    <string name="sources">Sources</string>
+    <string name="sources_subtitle">Main and backup sources for search and lyrics</string>
+    <string name="source_youtube_music">YouTube Music (main)</string>
+    <string name="lyrics_lrclib">Lyrics: LRCLIB</string>
+    <string name="lyrics_better">Lyrics: BetterLyrics</string>
+    <string name="lyrics_captions">Lyrics: YouTube captions</string>
+    <string name="lyrics_ovh">Lyrics: lyrics.ovh</string>
+    <string name="lyrics_genius">Lyrics: Genius</string>
 </resources>

@@ -69,6 +69,7 @@ import vn.lobie.universemusic.ui.icons.light_mode
 import vn.lobie.universemusic.ui.icons.login
 import vn.lobie.universemusic.ui.icons.logout
 import vn.lobie.universemusic.ui.icons.memory
+import vn.lobie.universemusic.ui.icons.sensors
 import vn.lobie.universemusic.ui.icons.mobile
 import vn.lobie.universemusic.ui.icons.system_update
 import vn.lobie.universemusic.ui.icons.text_snippet
@@ -506,6 +507,33 @@ fun SettingsScreen(
                                 )
                             }
                         )
+                        SettingSpacer()
+                        SettingsItem(
+                            title = stringResource(R.string.sources),
+                            subtitle = stringResource(R.string.sources_subtitle),
+                            leadingIcon = sensors,
+                            onClick = {}
+                        )
+                        listOf(
+                            Triple(R.string.source_youtube_music, screenState.settings.sourceYoutubeMusic, PreferenceKeys.SOURCE_YOUTUBE_MUSIC),
+                            Triple(R.string.source_youtube, screenState.settings.sourceYoutube, PreferenceKeys.SOURCE_YOUTUBE),
+                            Triple(R.string.source_invidious, screenState.settings.sourceInvidious, PreferenceKeys.SOURCE_INVIDIOUS),
+                            Triple(R.string.lyrics_lrclib, screenState.settings.lyricsLrclib, PreferenceKeys.LYRICS_LRCLIB),
+                            Triple(R.string.lyrics_better, screenState.settings.lyricsBetterLyrics, PreferenceKeys.LYRICS_BETTER),
+                            Triple(R.string.lyrics_captions, screenState.settings.lyricsYoutubeCaptions, PreferenceKeys.LYRICS_CAPTIONS),
+                            Triple(R.string.lyrics_ovh, screenState.settings.lyricsOvh, PreferenceKeys.LYRICS_OVH),
+                            Triple(R.string.lyrics_genius, screenState.settings.lyricsGenius, PreferenceKeys.LYRICS_GENIUS),
+                        ).forEach { (titleRes, value, key) ->
+                            BooleanSettingItem(
+                                title = stringResource(titleRes),
+                                subtitle = "",
+                                leadingIcon = memory,
+                                value = value,
+                                onToggle = {
+                                    settingsViewModel.updateSetting(key, it)
+                                }
+                            )
+                        }
                         if (screenState.settings.normalizeAudio) {
                         SettingSpacer()
                         Column(modifier = Modifier.padding(horizontal = 16.dp)) {

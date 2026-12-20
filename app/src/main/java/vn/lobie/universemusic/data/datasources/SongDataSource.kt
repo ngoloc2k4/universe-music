@@ -97,7 +97,9 @@ class SongDataSource {
         }
 
     suspend fun search(query: String): List<Song> = coroutineScope {
+        val prefs = vn.lobie.universemusic.core.SourcePrefs
         val musicDeferred = async {
+            if (!prefs.sourceYoutubeMusic) return@async emptyList()
             runCatching {
                 withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
                     YoutubeDataExtractor.extractSearchResultsAll(
@@ -111,6 +113,7 @@ class SongDataSource {
             }.getOrNull().orEmpty()
         }
         val regularDeferred = async {
+            if (!prefs.sourceYoutube) return@async emptyList()
             runCatching {
                 withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
                     YoutubeDataExtractor.extractRegularSearchResults(
@@ -136,6 +139,7 @@ class SongDataSource {
         }
 
         // Backup source: Invidious public instances.
+        if (!prefs.sourceInvidious) return@coroutineScope emptyList()
         runCatching {
             withTimeoutOrNull(SEARCH_TIMEOUT_MS) {
                 YoutubeDataExtractor.extractInvidiousSearchResults(

@@ -245,4 +245,14 @@
     <string name="no_play_history">Chưa phát bài nào</string>
     <string name="infinite_play">Phát vô hạn</string>
     <string name="infinite_play_subtitle">Tiếp tục gợi ý bài khi hàng đợi sắp hết</string>
+    <string name="sources">Nguồn</string>
+    <string name="sources_subtitle">Nguồn chính và nguồn dự phòng cho tìm kiếm và lời bài hát</string>
+    <string name="source_youtube_music">YouTube Music (chính)</string>
+    <string name="source_youtube">YouTube (dự phòng)</string>
+    <string name="source_invidious">Invidious (dự phòng)</string>
+    <string name="lyrics_lrclib">Lời: LRCLIB</string>
+    <string name="lyrics_better">Lời: BetterLyrics</string>
+    <string name="lyrics_captions">Lời: phụ đề YouTube</string>
+    <string name="lyrics_ovh">Lời: lyrics.ovh</string>
+    <string name="lyrics_genius">Lời: Genius</string>
 </resources>

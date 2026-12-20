@@ -67,6 +67,14 @@ class DatastoreRepository(private val context: Context) {
         val VOLUME_DB = intPreferencesKey("volume_db")
         val PLAY_HISTORY = stringPreferencesKey("play_history")
         val INFINITE_PLAY = booleanPreferencesKey("infinite_play")
+        val SOURCE_YOUTUBE_MUSIC = booleanPreferencesKey("source_youtube_music")
+        val SOURCE_YOUTUBE = booleanPreferencesKey("source_youtube")
+        val SOURCE_INVIDIOUS = booleanPreferencesKey("source_invidious")
+        val LYRICS_LRCLIB = booleanPreferencesKey("lyrics_lrclib")
+        val LYRICS_BETTER = booleanPreferencesKey("lyrics_better")
+        val LYRICS_OVH = booleanPreferencesKey("lyrics_ovh")
+        val LYRICS_GENIUS = booleanPreferencesKey("lyrics_genius")
+        val LYRICS_CAPTIONS = booleanPreferencesKey("lyrics_captions")
     }
 
     /** Recent search queries, newest first, capped at 20. */
@@ -189,7 +197,15 @@ class DatastoreRepository(private val context: Context) {
             normalizeAudio = it[PreferenceKeys.NORMALIZE_AUDIO] ?: true,
             volumeDb = it[PreferenceKeys.VOLUME_DB] ?: 0,
             infinitePlay = it[PreferenceKeys.INFINITE_PLAY] ?: true,
-        )
+            sourceYoutubeMusic = it[PreferenceKeys.SOURCE_YOUTUBE_MUSIC] ?: true,
+            sourceYoutube = it[PreferenceKeys.SOURCE_YOUTUBE] ?: true,
+            sourceInvidious = it[PreferenceKeys.SOURCE_INVIDIOUS] ?: true,
+            lyricsLrclib = it[PreferenceKeys.LYRICS_LRCLIB] ?: true,
+            lyricsBetterLyrics = it[PreferenceKeys.LYRICS_BETTER] ?: true,
+            lyricsOvh = it[PreferenceKeys.LYRICS_OVH] ?: true,
+            lyricsGenius = it[PreferenceKeys.LYRICS_GENIUS] ?: true,
+            lyricsYoutubeCaptions = it[PreferenceKeys.LYRICS_CAPTIONS] ?: true,
+        ).also { vn.lobie.universemusic.core.SourcePrefs.update(it) }
     }
 
     suspend fun getSettings(): UniverseSettings {
