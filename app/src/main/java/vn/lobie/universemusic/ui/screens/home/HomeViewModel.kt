@@ -25,6 +25,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 class HomeViewModel(private val application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(HomeState())
@@ -81,24 +85,48 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 (if (vi) "Tập luyện" else "Workout") to
                     (if (vi) "nhạc tập gym" else "workout music"),
             )
-            val dataSource = SongDataSource()
-            val shelves = queries.mapNotNull { (title, query) ->
-                val songs = runCatching { dataSource.search(query) }
-                    .getOrNull().orEmpty()
-                    .filter { song ->
-                        // Skip hour-long compilations on shelves.
-                        val parts = song.duration.split(":")
-                            .mapNotNull { it.toIntOrNull() }
-                        val seconds = when (parts.size) {
-                            2 -> parts[0] * 60 + parts[1]
-                            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
-                            else -> 0
-                        }
-                        seconds in 60..600
-                    }
-                    .take(12)
-                if (songs.isEmpty()) null else HomeShelf(title, songs)
+            // Session cache: returning to Home does not reload.
+            cachedShelves?.let { cached ->
+                _uiState.update {
+                    it.copy(shelves = cached, shelvesLoading = false)
+                }
+                return@launch
             }
+            val dataSource = SongDataSource()
+            // Load up to 4 shelves in parallel; each shelf appears
+            // as soon as it finishes, kept in query order.
+            val gate = Semaphore(4)
+            val done = mutableMapOf<Int, HomeShelf>()
+            queries.mapIndexed { index, (title, query) ->
+                async {
+                    gate.withPermit {
+                        val songs = runCatching { dataSource.search(query) }
+                            .getOrNull().orEmpty()
+                            .filter { song ->
+                                val parts = song.duration.split(":")
+                                    .mapNotNull { it.toIntOrNull() }
+                                val seconds = when (parts.size) {
+                                    2 -> parts[0] * 60 + parts[1]
+                                    3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+                                    else -> 0
+                                }
+                                seconds in 60..600
+                            }
+                            .take(12)
+                        if (songs.isNotEmpty()) {
+                            synchronized(done) { done[index] = HomeShelf(title, songs) }
+                            val ordered = synchronized(done) {
+                                done.entries.sortedBy { it.key }.map { it.value }
+                            }
+                            _uiState.update { it.copy(shelves = ordered) }
+                        }
+                    }
+                }
+            }.awaitAll()
+            val shelves = synchronized(done) {
+                done.entries.sortedBy { it.key }.map { it.value }
+            }
+            if (shelves.isNotEmpty()) cachedShelves = shelves
             _uiState.update {
                 it.copy(shelves = shelves, shelvesLoading = false)
             }
@@ -369,6 +397,9 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
     }
 
     companion object {
+        @Volatile
+        private var cachedShelves: List<HomeShelf>? = null
+
         fun Factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 HomeViewModel(application)
