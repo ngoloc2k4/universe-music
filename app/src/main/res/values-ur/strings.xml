@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="good_morning">صبح بخیر</string>
+    <string name="good_afternoon">دوپہر بخیر</string>
+    <string name="good_evening">شام بخیر</string>
+    <string name="loading_recommendations">سفارشات لوڈ ہو رہی ہیں…</string>
+    <string name="your_playlists">آپ کی پلے لسٹس</string>
+    <string name="search_filter_all">سب</string>
+    <string name="search_filter_music">موسیقی</string>
+    <string name="search_history">حالیہ تلاشیں</string>
+    <string name="clear_search_history">سب صاف کریں</string>
+    <string name="live_log_server">لائیو لاگ سرور (HTTP)</string>
+    <string name="live_log_server_subtitle">لائیو ڈیبگنگ کے لیے مقامی نیٹ ورک پر تشخیص فراہم کریں</string>
+    <string name="copy_log_address">لاگ پتہ کاپی کریں</string>
+    <string name="copy_log_address_local">مقامی لاگ پتہ کاپی کریں</string>
+    <string name="copy_log_address_online">آن لائن لاگ پتہ کاپی کریں</string>
+    <string name="log_address_copied">لاگ پتہ کاپی ہو گیا</string>
+    <string name="show_log_qr">لاگ QR کوڈ دکھائیں</string>
+    <string name="show_log_qr_subtitle">لائیو تشخیصی لاگ کھولنے کے لیے اسکین کریں</string>
+    <string name="video_mode">ویڈیو</string>
+    <string name="video_quality">ویڈیو معیار</string>
+    <string name="all">سب</string>
+    <string name="account_and_region">اکاؤنٹ اور علاقہ</string>
+    <string name="log_in_sync_subtitle">اپنے اکاؤنٹ سے ہم آہنگ کرنے کے لیے سائن ان کریں</string>
+    <string name="app_language">ایپ کی زبان</string>
+    <string name="content_country">مواد کا ملک</string>
+    <string name="system_default">سسٹم ڈیفالٹ</string>
+    <string name="normalize_audio">آواز معمول پر لائیں</string>
+    <string name="normalize_audio_subtitle">اونچے اور دھیمے ٹریک برابر کریں</string>
+    <string name="volume_db">آواز آفسیٹ: %1$d dB</string>
+</resources>
