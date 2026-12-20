@@ -65,6 +65,12 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var playlistRepository: PlaylistRepository
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var loudnessEnhancer: LoudnessEnhancer? = null
+    private lateinit var mediaSourceFactory: UniverseMediaSourceFactory
+
+    // Container/decoder error recovery state: one audio-only
+    // fallback per track, capped consecutive skips (PlaybackRecovery).
+    private var audioFallbackTrackId: String? = null
+    private var consecutiveRecoverySkips = 0
     private var currentVolumePercent: Int = Constants.Player.Volume.DEFAULT_PERCENT
 
     private lateinit var callback: UniverseMediaLibraryCallback
@@ -86,7 +92,7 @@ class PlaybackService : MediaLibraryService() {
             .setCache(ExoCache.getInstance(applicationContext).cache)
             .setUpstreamDataSourceFactory(defaultDataSourceFactory)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        val mediaSourceFactory =
+        mediaSourceFactory =
             UniverseMediaSourceFactory(application, cacheDataSourceFactory)
 
         val audioOffloadPreferences =
@@ -174,6 +180,10 @@ class PlaybackService : MediaLibraryService() {
                 reason: Int
             ) {
                 LogHelper.printd("Track transition reason=$reason id=${mediaItem?.mediaId}")
+                if (mediaItem?.mediaId != audioFallbackTrackId) {
+                    // A different track gets its own one-time fallback.
+                    audioFallbackTrackId = null
+                }
                 if (mediaItem != null && !mediaItem.isAvailable) {
                     skipToNextAvailableItem()
                     return
@@ -189,6 +199,9 @@ class PlaybackService : MediaLibraryService() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    consecutiveRecoverySkips = 0
+                }
                 if (playbackState == Player.STATE_IDLE) {
                     YoutubeStatsTracker.stopPlaybackTracking()
                 }
@@ -200,7 +213,23 @@ class PlaybackService : MediaLibraryService() {
                     exception = error
                 )
 
-                Toast.makeText(applicationContext, error.message, Toast.LENGTH_LONG).show()
+                val trackId = player.currentMediaItem?.mediaId
+                val action = PlaybackRecovery.decide(
+                    errorCode = error.errorCode,
+                    videoMode = PlayerManager.videoMode.value,
+                    alreadyFellBack = trackId != null &&
+                        trackId == audioFallbackTrackId,
+                    consecutiveSkips = consecutiveRecoverySkips,
+                )
+                when (action) {
+                    PlaybackRecovery.Action.FALLBACK_AUDIO_ONLY ->
+                        if (trackId == null || !fallbackToAudioOnly(trackId)) {
+                            showErrorToast(error)
+                        }
+                    PlaybackRecovery.Action.SKIP_TRACK -> skipAfterError()
+                    PlaybackRecovery.Action.STOP -> stopAfterError()
+                    null -> showErrorToast(error)
+                }
             }
 
             // Expose audio session ID for third-party equalizer apps
@@ -362,6 +391,77 @@ class PlaybackService : MediaLibraryService() {
             mediaLibrarySession = null
         }
         super.onDestroy()
+    }
+
+    private fun showErrorToast(error: PlaybackException) {
+        Toast.makeText(applicationContext, error.message, Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * Rebuild the current track audio-only at the same position,
+     * once per track, instead of leaving the user tapping play
+     * into the same malformed-container error.
+     */
+    private fun fallbackToAudioOnly(trackId: String): Boolean {
+        val index = player.currentMediaItemIndex
+        val item = player.currentMediaItem ?: return false
+        if (index < 0 || index >= player.mediaItemCount) return false
+        val position = player.currentPosition.coerceAtLeast(0)
+        val wasPlaying = player.playWhenReady
+        audioFallbackTrackId = trackId
+        mediaSourceFactory.forceAudioOnly(trackId)
+        LogHelper.printd(
+            "Video stream failed for $trackId, " +
+                "falling back to audio-only at ${position}ms"
+        )
+        player.replaceMediaItem(index, item)
+        player.seekTo(index, position)
+        player.prepare()
+        if (wasPlaying) player.play()
+        Toast.makeText(
+            applicationContext,
+            getString(R.string.video_fallback_audio_only),
+            Toast.LENGTH_SHORT
+        ).show()
+        return true
+    }
+
+    private fun skipAfterError() {
+        val index = player.currentMediaItemIndex
+        val count = player.mediaItemCount
+        val nextIndex = when {
+            index + 1 < count -> index + 1
+            player.repeatMode == Player.REPEAT_MODE_ALL && count > 1 -> 0
+            else -> -1
+        }
+        if (nextIndex < 0) {
+            stopAfterError()
+            return
+        }
+        consecutiveRecoverySkips++
+        LogHelper.printd(
+            "Skipping track after playback error " +
+                "($consecutiveRecoverySkips/${PlaybackRecovery.MAX_CONSECUTIVE_SKIPS})"
+        )
+        val wasPlaying = player.playWhenReady
+        player.seekTo(nextIndex, C.TIME_UNSET)
+        player.prepare()
+        if (wasPlaying) player.play()
+        Toast.makeText(
+            applicationContext,
+            getString(R.string.song_unavailable_message),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun stopAfterError() {
+        LogHelper.printd("Stopping playback after repeated playback errors")
+        player.pause()
+        Toast.makeText(
+            applicationContext,
+            getString(R.string.song_unavailable_message),
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun skipToNextAvailableItem() {

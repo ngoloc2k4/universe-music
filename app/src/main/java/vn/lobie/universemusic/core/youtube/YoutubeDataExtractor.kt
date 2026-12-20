@@ -1413,13 +1413,17 @@ object YoutubeDataExtractor {
         val formats = adaptive.mapNotNull { it.safeObject() }
             .filter { it["url"]?.jsonPrimitive?.contentOrNull?.isNotBlank() == true }
 
-        val audioUrl = formats
+        val bestAudio = formats
             .filter {
                 it["mimeType"]?.jsonPrimitive?.contentOrNull
                     ?.startsWith("audio/", ignoreCase = true) == true
             }
             .maxByOrNull { it["bitrate"]?.jsonPrimitive?.intOrNull ?: 0 }
-            ?.get("url")?.jsonPrimitive?.contentOrNull ?: return null
+            ?: return null
+        val audioUrl = bestAudio["url"]?.jsonPrimitive?.contentOrNull
+            ?: return null
+        val audioMimeType =
+            bestAudio["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty()
 
         val videos = formats
             .filter {
@@ -1441,16 +1445,18 @@ object YoutubeDataExtractor {
         return StreamFormats(
             audioUrl = audioUrl,
             videos = StreamFormats.selectRenditions(videos),
+            audioMimeType = audioMimeType,
         )
     }
 
     private fun resolveNewPipeStreamFormats(song: Song): StreamFormats {
         val extractor = ServiceList.YouTube.getStreamExtractor(song.youtubeUrl)
         extractor.fetchPage()
-        val audioUrl = extractor.audioStreams
+        val bestAudio = extractor.audioStreams
             .filter { it.content.isNotBlank() }
             .maxByOrNull { it.averageBitrate }
-            ?.content ?: error("No valid audio streams found")
+            ?: error("No valid audio streams found")
+        val audioUrl = bestAudio.content
         val videos = extractor.videoOnlyStreams
             .filter { it.content.isNotBlank() }
             .mapNotNull { stream ->
@@ -1467,6 +1473,7 @@ object YoutubeDataExtractor {
         return StreamFormats(
             audioUrl = audioUrl,
             videos = StreamFormats.selectRenditions(videos),
+            audioMimeType = bestAudio.format?.mimeType.orEmpty(),
         )
     }
 

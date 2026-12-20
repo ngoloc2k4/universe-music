@@ -244,6 +244,7 @@
     <string name="github_setting_item_title">GitHub repository</string>
     <string name="github_setting_item_subtitle">View the source code, report issues, and give the repo a star if you enjoy it</string>
     <string name="song_unavailable_message">Song unavailable</string>
+    <string name="video_fallback_audio_only">Video failed, playing audio only</string>
 
     <string name="all">All</string>
     <string name="account_and_region">Account and region</string>

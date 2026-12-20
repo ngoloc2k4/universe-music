@@ -17,6 +17,7 @@ data class VideoRendition(
 data class StreamFormats(
     val audioUrl: String,
     val videos: List<VideoRendition>,
+    val audioMimeType: String = "",
 ) {
     companion object {
         /**
@@ -34,5 +35,36 @@ data class StreamFormats(
                     )!!
                 }
                 .sortedBy { it.height }
+
+        /**
+         * Cache keys must identify the exact encoding, not just the
+         * song. Sharing one key across renditions made the cache
+         * serve bytes from one encoding at offsets of another after
+         * a quality/codec switch, which the extractor rejected as a
+         * malformed container ("Invalid NAL length").
+         */
+        fun audioCacheKey(youtubeId: String, audioMimeType: String): String =
+            "$youtubeId-audio-${codecFamily(audioMimeType)}"
+
+        fun videoCacheKey(youtubeId: String, rendition: VideoRendition): String =
+            "$youtubeId-video-${rendition.height}" +
+                "-${codecFamily(rendition.mimeType)}-${rendition.bitrate}"
+
+        /**
+         * "video/mp4; codecs=\"avc1.640028\"" -> "avc1",
+         * "audio/webm; codecs=\"opus\"" -> "opus",
+         * "video/mp4" -> "mp4", blank -> "unknown".
+         */
+        fun codecFamily(mimeType: String): String {
+            val codecs = mimeType.substringAfter("codecs=", "")
+                .trim().trim('"', '\'')
+            val raw = if (codecs.isNotEmpty()) {
+                codecs.substringBefore(',').substringBefore('.')
+            } else {
+                mimeType.substringBefore(';').substringAfter('/', "")
+            }
+            val sanitised = raw.lowercase().filter { it.isLetterOrDigit() }
+            return sanitised.ifEmpty { "unknown" }
+        }
     }
 }
