@@ -52,7 +52,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
      * (LiteMusic-style mood queries, country from system locale).
      * Each shelf fails independently; the page never blanks.
      */
-    fun loadShelves() {
+    fun loadShelves(force: Boolean = false) {
         viewModelScope.launch {
             val locale = java.util.Locale.getDefault()
             // Country from timezone when locale has none useful:
@@ -88,6 +88,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             // Per-shelf session cache: shelves already loaded show
             // instantly; only missing ones are fetched again, so a
             // flaky first load does not leave gaps all session.
+            if (force) synchronized(cachedShelves) { cachedShelves.clear() }
             val cached = synchronized(cachedShelves) { cachedShelves.toMap() }
             if (cached.isNotEmpty()) {
                 _uiState.update {
@@ -150,6 +151,14 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
     }
 
     fun refreshPlaylists() {
+        // Pull-to-refresh also reloads shelves, at most once a
+        // minute so repeated pulls do not hammer the network.
+        val now = System.currentTimeMillis()
+        if (now - lastShelfRefreshMs >= 60_000) {
+            lastShelfRefreshMs = now
+            _uiState.update { it.copy(shelvesLoading = true) }
+            loadShelves(force = true)
+        }
         viewModelScope.launch {
             _uiState.update { currentState ->
                 currentState.copy(isRefreshing = true)
@@ -408,6 +417,9 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
 
     companion object {
         private val cachedShelves = mutableMapOf<Int, HomeShelf>()
+
+        @Volatile
+        private var lastShelfRefreshMs = 0L
 
         fun Factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {
