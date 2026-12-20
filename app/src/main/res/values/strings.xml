@@ -246,4 +246,12 @@
     <string name="song_unavailable_message">Song unavailable</string>
 
     <string name="all">All</string>
+    <string name="account_and_region">Account and region</string>
+    <string name="log_in_sync_subtitle">Sign in to sync with your account</string>
+    <string name="app_language">App language</string>
+    <string name="content_country">Content country</string>
+    <string name="system_default">System default</string>
+    <string name="normalize_audio">Normalize volume</string>
+    <string name="normalize_audio_subtitle">Even out loud and quiet tracks</string>
+    <string name="volume_db">Volume offset: %1$d dB</string>
 </resources>

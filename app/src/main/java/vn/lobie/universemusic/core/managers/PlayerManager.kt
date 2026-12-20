@@ -463,8 +463,27 @@ object PlayerManager {
         }
     }
 
+    fun applyAudioSettings(normalize: Boolean, db: Int) {
+        playbackService?.applyAudioSettings(normalize, db)
+    }
+
     private fun maybeLoadMoreMix() {
-        if (!_isMixActive.value || _isMixLoading.value) {
+        if (_isMixLoading.value) {
+            return
+        }
+        if (!_isMixActive.value) {
+            // Infinite suggestions: when 10 or fewer songs remain
+            // in any queue, append a Mix based on the current song.
+            val controller = currentController ?: return
+            if (controller.mediaItemCount == 0) return
+            val remaining = controller.mediaItemCount - 1 -
+                controller.currentMediaItemIndex
+            if (remaining in 0..Constants.Player.MIX_LOAD_MORE_THRESHOLD) {
+                val videoId = _currentSongId.value
+                if (!videoId.isNullOrBlank()) {
+                    startMix(videoId = videoId, replaceQueue = false)
+                }
+            }
             return
         }
 

@@ -24,6 +24,10 @@ data class UniverseSettings(
     val themeMode: ThemeMode,
     val downloadLocation: Uri?,
     val playlistDisplay: PlaylistDisplay,
+    val appLanguage: String = "",
+    val contentCountry: String = "",
+    val normalizeAudio: Boolean = true,
+    val volumeDb: Int = 0,
 ) {
     val canTrack: Boolean get() = sendPlaybackData && !cookies.isEmpty()
 }

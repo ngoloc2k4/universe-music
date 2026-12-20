@@ -61,7 +61,12 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 "Asia/Ho_Chi_Minh", "Asia/Saigon" -> "VN"
                 else -> ""
             }
-            val countryCode = tzCountry.ifBlank { locale.country }
+            val override = runCatching {
+                datastoreRepository.getSettings().contentCountry
+            }.getOrNull().orEmpty()
+            val countryCode = override.ifBlank {
+                tzCountry.ifBlank { locale.country }
+            }
             val vi = locale.language == "vi" || countryCode == "VN"
             val country = java.util.Locale("", countryCode)
                 .getDisplayCountry(
