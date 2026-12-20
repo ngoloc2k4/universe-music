@@ -33,7 +33,7 @@ import vn.lobie.universemusic.models.Song
 import vn.lobie.universemusic.ui.components.LoadingAnimation
 import vn.lobie.universemusic.ui.screens.player.LyricsState
 import vn.lobie.universemusic.ui.screens.player.Thumbnail
-import android.view.SurfaceView
+import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.DisposableEffect
@@ -106,12 +106,20 @@ fun TopPlayer(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { fullscreen = true }
                 ) {
                     VideoSurface(modifier = Modifier.fillMaxSize())
                     val quality by PlayerManager.videoQuality.collectAsState()
                     Text(
-                        quality.name,
+                        "⛶",
+                        color = androidx.compose.ui.graphics.Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier
+                            .align(androidx.compose.ui.Alignment.TopEnd)
+                            .clickable { fullscreen = true }
+                            .padding(12.dp)
+                    )
+                    Text(
+                        quality.label,
                         color = androidx.compose.ui.graphics.Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier
@@ -194,7 +202,16 @@ private fun VideoSurface(modifier: Modifier = Modifier) {
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     aspectRatio = videoSize.width.toFloat() / videoSize.height
+                    vn.lobie.universemusic.core.helpers.LogHelper.printd(
+                        "Video size ${videoSize.width}x${videoSize.height}"
+                    )
                 }
+            }
+
+            override fun onRenderedFirstFrame() {
+                vn.lobie.universemusic.core.helpers.LogHelper.printd(
+                    "Video first frame rendered"
+                )
             }
         }
         player?.addListener(listener)
@@ -206,15 +223,15 @@ private fun VideoSurface(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         AndroidView(
-            factory = { context -> SurfaceView(context) },
+            factory = { context -> TextureView(context) },
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(aspectRatio),
-            update = { surfaceView ->
-                controller?.setVideoSurfaceView(surfaceView)
+            update = { textureView ->
+                controller?.setVideoTextureView(textureView)
             },
-            onRelease = { surfaceView ->
-                controller?.clearVideoSurfaceView(surfaceView)
+            onRelease = { textureView ->
+                controller?.clearVideoTextureView(textureView)
             },
         )
     }
