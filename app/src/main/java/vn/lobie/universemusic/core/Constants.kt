@@ -322,8 +322,34 @@ object Constants {
                 put("platform", JsonPrimitive("DESKTOP"))
             }
 
+            val ANDROID_VR = buildJsonObject {
+                put("clientName", JsonPrimitive("ANDROID_VR"))
+                put("clientVersion", JsonPrimitive("1.65.10"))
+                put("androidSdkVersion", JsonPrimitive(32))
+                put("xClientName", JsonPrimitive("28"))
+                put(
+                    "userAgent",
+                    JsonPrimitive(
+                        "com.google.android.apps.youtube.vr.oculus/1.65.10 " +
+                            "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+                    )
+                )
+                put("osName", JsonPrimitive("Android"))
+                put("osVersion", JsonPrimitive("12L"))
+                put("deviceMake", JsonPrimitive("Oculus"))
+                put("deviceModel", JsonPrimitive("Quest 3"))
+                put("platform", JsonPrimitive("MOBILE"))
+            }
+
+            // VISIONOS alone was a single point of failure: when it
+            // returned HTTP 400 every track failed, especially on
+            // old devices where the NewPipe fallback is blocked.
             val FALLBACK_ORDER = listOf(
-                VISION_OS
+                VISION_OS,
+                ANDROID_VR,
+                ANDROID,
+                WEB_REMIX,
+                WEB
             )
 
             val TRACKING_FALLBACK_ORDER = listOf(
