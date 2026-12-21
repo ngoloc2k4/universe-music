@@ -180,6 +180,7 @@ class PlaybackService : MediaLibraryService() {
                 reason: Int
             ) {
                 LogHelper.printd("Track transition reason=$reason id=${mediaItem?.mediaId}")
+                mediaItem?.mediaId?.let { startSponsorBlockSkip(it) }
                 if (mediaItem?.mediaId != audioFallbackTrackId) {
                     // A different track gets its own one-time fallback.
                     audioFallbackTrackId = null
@@ -391,6 +392,51 @@ class PlaybackService : MediaLibraryService() {
             mediaLibrarySession = null
         }
         super.onDestroy()
+    }
+
+    private var sponsorJob: kotlinx.coroutines.Job? = null
+
+    /** SponsorBlock: fetch segments, seek past sponsor/intro parts. */
+    private fun startSponsorBlockSkip(videoId: String) {
+        sponsorJob?.cancel()
+        if (!vn.lobie.universemusic.core.SourcePrefs.sourceSponsorBlock) return
+        sponsorJob = serviceScope.launch {
+            val body = runCatching {
+                val request = okhttp3.Request.Builder()
+                    .url(
+                        "https://sponsor.ajay.app/api/skipSegments" +
+                            "?videoID=$videoId" +
+                            "&categories=%5B%22sponsor%22%2C%22intro%22%2C" +
+                            "%22outro%22%2C%22selfpromo%22%5D"
+                    )
+                    .header("User-Agent", "UniverseMusic").build()
+                vn.lobie.universemusic.core.UniverseHttpClient.client
+                    .newCall(request).execute().use {
+                        if (it.isSuccessful) it.body.string() else null
+                    }
+            }.getOrNull() ?: return@launch
+            val segments = Regex(
+                """"segment"\s*:\s*\[\s*([0-9.]+)\s*,\s*([0-9.]+)\s*]"""
+            ).findAll(body).map {
+                it.groupValues[1].toDouble() to it.groupValues[2].toDouble()
+            }.toList()
+            if (segments.isEmpty()) return@launch
+            LogHelper.printd("SponsorBlock: ${segments.size} segments")
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                val posSec = withContext(Dispatchers.Main) {
+                    player.currentPosition / 1000.0
+                }
+                val hit = segments.firstOrNull {
+                    posSec >= it.first && posSec < it.second - 0.5
+                } ?: continue
+                withContext(Dispatchers.Main) {
+                    if (player.currentMediaItem?.mediaId == videoId) {
+                        player.seekTo((hit.second * 1000).toLong())
+                    }
+                }
+            }
+        }
     }
 
     private fun showErrorToast(error: PlaybackException) {
