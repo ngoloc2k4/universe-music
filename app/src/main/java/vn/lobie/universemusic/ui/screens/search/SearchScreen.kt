@@ -76,6 +76,25 @@ fun SearchScreen(
     val searchBarState = rememberSearchBarWithGapState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val keyboardController =
+        androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
+    fun hideKeyboard() {
+        keyboardController?.hide()
+        focusManager.clearFocus(force = true)
+    }
+
+    // Results on screen: keyboard must stay hidden until the user
+    // taps the search field again.
+    val hasResults =
+        (uiState.screenState as? ScreenState.Success)?.results?.isNotEmpty() == true
+    LaunchedEffect(hasResults) {
+        if (hasResults) {
+            hideKeyboard()
+            searchBarState.animateToCollapsed()
+            hideKeyboard()
+        }
+    }
 
     val searchBarColors = SearchBarDefaults.appBarWithSearchColors(
         appBarContainerColor = MaterialTheme.colorScheme.background,
@@ -93,10 +112,11 @@ fun SearchScreen(
             searchBarState = searchBarState,
             colors = searchBarColors.searchBarColors.inputFieldColors,
             onSearch = {
-                focusManager.clearFocus()
+                hideKeyboard()
                 searchViewModel.search()
                 scope.launch {
                     searchBarState.animateToCollapsed()
+                    hideKeyboard()
                 }
             },
             placeholder = {

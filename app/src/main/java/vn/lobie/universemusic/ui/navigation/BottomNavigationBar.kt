@@ -1,6 +1,12 @@
 package vn.lobie.universemusic.ui.navigation
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationItemIconPosition
 import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarArrangement
@@ -81,18 +87,64 @@ fun TabletNavigationRail(
     currentTab: NavKey?,
     onTabSelected: (NavKey) -> Unit
 ) {
-    NavigationRail {
+    NavigationRail(
+        modifier = Modifier
+            .width(120.dp)
+            .padding(vertical = 24.dp),
+        containerColor = MaterialTheme
+            .colorScheme.surfaceContainerHigh
+    ) {
         NavigationRailItem(
             selected = currentTab is HomeScreenKey,
             onClick = { onTabSelected(HomeScreenKey) },
-            icon = { Icon(home, contentDescription = null) },
-            label = { Text(stringResource(R.string.home)) }
+            icon = {
+                Icon(
+                    home,
+                    contentDescription = stringResource(R.string.home),
+                    modifier = Modifier
+                        .size(34.dp)
+                )
+            },
+            label = {
+                Text(
+                    stringResource(R.string.home),
+                    style = MaterialTheme
+                        .typography.titleMedium
+                )
+            },
+            alwaysShowLabel = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(88.dp)
+                .padding(
+                    horizontal = 10.dp, vertical = 6.dp
+                )
         )
         NavigationRailItem(
             selected = currentTab is SearchScreenKey,
             onClick = { onTabSelected(SearchScreenKey) },
-            icon = { Icon(search, contentDescription = null) },
-            label = { Text(stringResource(R.string.search)) }
+            icon = {
+                Icon(
+                    search,
+                    contentDescription = stringResource(R.string.search),
+                    modifier = Modifier
+                        .size(34.dp)
+                )
+            },
+            label = {
+                Text(
+                    stringResource(R.string.search),
+                    style = MaterialTheme
+                        .typography.titleMedium
+                )
+            },
+            alwaysShowLabel = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(88.dp)
+                .padding(
+                    horizontal = 10.dp, vertical = 6.dp
+                )
         )
     }
 }
