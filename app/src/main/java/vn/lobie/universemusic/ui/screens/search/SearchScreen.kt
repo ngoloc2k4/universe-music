@@ -132,6 +132,21 @@ fun SearchScreen(
                 )
             },
             trailingIcon = {
+                IconButton(
+                    onClick = {
+                        hideKeyboard()
+                        scope.launch {
+                            searchBarState.animateToCollapsed()
+                            hideKeyboard()
+                        }
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(
+                        imageVector = close,
+                        contentDescription = stringResource(R.string.close),
+                    )
+                }
                 if (textFieldState.text.isNotEmpty()) {
                     IconButton(
                         onClick = {
@@ -154,6 +169,17 @@ fun SearchScreen(
             modifier = Modifier.fillMaxWidth()
         )
     }
+    androidx.activity.compose.BackHandler(
+        enabled = searchBarState.currentValue ==
+            androidx.compose.material3.SearchBarValue.Expanded
+    ) {
+        hideKeyboard()
+        scope.launch {
+            searchBarState.animateToCollapsed()
+            hideKeyboard()
+        }
+    }
+
     Scaffold(
         topBar = {
             AppBarWithSearch(
