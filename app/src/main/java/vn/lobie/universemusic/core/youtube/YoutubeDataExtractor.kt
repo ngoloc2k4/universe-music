@@ -1366,8 +1366,23 @@ object YoutubeDataExtractor {
             return formats
         }
 
+        // NewPipeExtractor calls URLDecoder.decode(String, Charset),
+        // which only exists on API 33+. On older devices (minSdk 24)
+        // that fallback crashes with NoSuchMethodError, so skip it
+        // there and never let it take the process down.
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            throw Exception(
+                "${song.youtubeId} : No stream from anonymous clients " +
+                    "and NewPipe fallback needs API 33+"
+            )
+        }
         printd("${song.youtubeId} : Falling back to NewPipe for streams")
-        return withContext(Dispatchers.IO) { resolveNewPipeStreamFormats(song) }
+        return try {
+            withContext(Dispatchers.IO) { resolveNewPipeStreamFormats(song) }
+        } catch (e: Throwable) {
+            printe("${song.youtubeId} : NewPipe fallback failed: ${e.message}")
+            throw Exception("${song.youtubeId} : Stream resolve failed", e)
+        }
     }
 
     private suspend fun resolveAnonymousStreamFormats(
@@ -1489,6 +1504,12 @@ object YoutubeDataExtractor {
             return fastUrl
         }
 
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            throw Exception(
+                "${song.youtubeId} : No stream from anonymous clients " +
+                    "and NewPipe fallback needs API 33+"
+            )
+        }
         printd("${song.youtubeId} : Falling back to NewPipe")
         repeat(retries) { attempt ->
             try {

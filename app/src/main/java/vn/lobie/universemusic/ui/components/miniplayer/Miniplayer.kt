@@ -107,15 +107,20 @@ fun MiniPlayer(
     }
 
 
+    val isTablet = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.ui.platform.LocalWindowInfo.current
+            .containerSize.width.toDp() >= 840.dp
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(8.dp),
+            .padding(horizontal = if (isTablet) 24.dp else 8.dp,
+                vertical = if (isTablet) 12.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SquareImage(
             uri = currentSong?.thumbnailPath ?: currentSong?.thumbnailHref ?: "",
-            modifier = Modifier.size(50.dp),
+            modifier = Modifier.size(if (isTablet) 68.dp else 50.dp),
         )
 
         var swipeOffset by remember {
