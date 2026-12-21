@@ -135,6 +135,12 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             // flaky first load does not leave gaps all session.
             if (force) synchronized(cachedShelves) { cachedShelves.clear() }
             val cached = synchronized(cachedShelves) { cachedShelves.toMap() }
+            // Rotate content every load/refresh so Home is not the
+            // same deterministic list every time (SimpMusic-style
+            // dynamic home): seed changes per refresh and per day.
+            val seed = System.currentTimeMillis() / 1000 +
+                java.util.Calendar.getInstance()
+                    .get(java.util.Calendar.DAY_OF_YEAR) * 100000L
             if (cached.isNotEmpty()) {
                 _uiState.update {
                     it.copy(
@@ -154,12 +160,23 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 async {
                     if (index in cached) return@async
                     gate.withPermit {
-                        var raw = runCatching { dataSource.search(query) }
+                        val variants = listOf(
+                            "", " 2026", " hay nhất", " mới nhất",
+                            " official", " playlist"
+                        )
+                        val rotatedQuery = query + variants[
+                            ((seed + index) % variants.size).toInt()
+                        ]
+                        var raw = runCatching {
+                            dataSource.search(rotatedQuery)
+                        }
                             .getOrNull().orEmpty()
                         if (raw.isEmpty()) {
                             // One retry: a flaky first load must not
                             // leave the homepage empty.
-                            raw = runCatching { dataSource.search(query) }
+                            raw = runCatching {
+                                dataSource.search(query)
+                            }
                                 .getOrNull().orEmpty()
                         }
                         vn.lobie.universemusic.core.helpers.LogHelper
@@ -178,7 +195,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 // whole shelf.
                                 seconds == 0 || seconds in 60..600
                             }
-                            .take(24)
+                            .shuffled(kotlin.random.Random(seed + index)).take(40)
                         if (songs.isNotEmpty()) {
                             synchronized(done) { done[index] = HomeShelf(title, songs) }
                             synchronized(cachedShelves) {
