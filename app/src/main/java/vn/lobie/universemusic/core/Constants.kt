@@ -345,8 +345,8 @@ object Constants {
             // returned HTTP 400 every track failed, especially on
             // old devices where the NewPipe fallback is blocked.
             val FALLBACK_ORDER = listOf(
-                VISION_OS,
                 ANDROID_VR,
+                VISION_OS,
                 ANDROID,
                 WEB_REMIX,
                 WEB

@@ -37,8 +37,10 @@ data class UniverseSettings(
     val lyricsOvh: Boolean = true,
     val lyricsGenius: Boolean = true,
     val lyricsYoutubeCaptions: Boolean = true,
+    val sourcePiped: Boolean = true,
+    val sourceSponsorBlock: Boolean = true,
     val sourceOrder: String =
-        "youtube_music,youtube,invidious,lrclib,better,captions,ovh,genius",
+        "youtube_music,youtube,piped,invidious,lrclib,better,captions,ovh,genius,sponsorblock",
 ) {
     val canTrack: Boolean get() = sendPlaybackData && !cookies.isEmpty()
 }

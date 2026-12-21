@@ -270,4 +270,6 @@
     <string name="check_sources">Check sources</string>
     <string name="check_sources_subtitle">Test every source connection</string>
     <string name="source_priority_hint">Priority order, use arrows to reorder</string>
+    <string name="source_piped">Piped (backup)</string>
+    <string name="source_sponsorblock">SponsorBlock</string>
 </resources>

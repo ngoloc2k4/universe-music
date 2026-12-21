@@ -1371,7 +1371,11 @@ object YoutubeDataExtractor {
         // that fallback crashes with NoSuchMethodError, so skip it
         // there and never let it take the process down.
         if (android.os.Build.VERSION.SDK_INT < 33) {
-            // Last resort on old devices: Invidious latest_version.
+            // Public API fallbacks on old devices: Piped, then
+            // Invidious, both with dynamically fetched instances.
+            resolvePipedStream(song.youtubeId)?.let { url ->
+                return StreamFormats(audioUrl = url, videos = emptyList())
+            }
             resolveInvidiousStream(song.youtubeId)?.let { url ->
                 return StreamFormats(audioUrl = url, videos = emptyList())
             }
@@ -1388,9 +1392,53 @@ object YoutubeDataExtractor {
         }
     }
 
+    private fun fetchText(url: String): String? = runCatching {
+        val request = okhttp3.Request.Builder().url(url)
+            .header("User-Agent", "UniverseMusic").build()
+        vn.lobie.universemusic.core.UniverseHttpClient.client
+            .newCall(request).execute().use {
+                if (it.isSuccessful) it.body.string() else null
+            }
+    }.getOrNull()
+
+    /** Piped public instances, fetched dynamically, never hardcoded. */
+    private suspend fun resolvePipedStream(videoId: String): String? =
+        withContext(Dispatchers.IO) {
+            if (!vn.lobie.universemusic.core.SourcePrefs.sourcePiped) {
+                return@withContext null
+            }
+            val instancesJson = fetchText(
+                "https://piped.video/api/v1/instances"
+            ).orEmpty()
+            val apis = Regex(""""api_url"\s*:\s*"([^"]+)"""")
+                .findAll(instancesJson).map { it.groupValues[1] }
+                .toList().ifEmpty { listOf("https://pipedapi.kavin.rocks") }
+            for (api in apis.take(6)) {
+                val body = fetchText("$api/streams/$videoId") ?: continue
+                val audio = Regex(
+                    """"audioStreams"\s*:\s*\[(.*?)]""",
+                    RegexOption.DOT_MATCHES_ALL
+                ).find(body)?.groupValues?.get(1).orEmpty()
+                val url = Regex(""""url"\s*:\s*"([^"]+)"""")
+                    .find(audio)?.groupValues?.get(1)
+                    ?.replace("\\u0026", "&")
+                if (!url.isNullOrBlank()) {
+                    printd("Piped stream via $api")
+                    return@withContext url
+                }
+            }
+            null
+        }
+
     private suspend fun resolveInvidiousStream(videoId: String): String? =
         withContext(Dispatchers.IO) {
-            for (instance in Constants.YoutubeApi.Invidious.INSTANCES) {
+            val dynamic = fetchText(
+                "https://api.invidious.io/instances.json"
+            ).orEmpty()
+            val instances = Regex(""""uri"\s*:\s*"(https://[^"]+)"""")
+                .findAll(dynamic).map { it.groupValues[1] }.toList()
+                .ifEmpty { Constants.YoutubeApi.Invidious.INSTANCES }
+            for (instance in instances.take(6)) {
                 val url = "$instance/latest_version?id=$videoId&itag=140"
                 val ok = runCatching {
                     val request = okhttp3.Request.Builder().url(url)

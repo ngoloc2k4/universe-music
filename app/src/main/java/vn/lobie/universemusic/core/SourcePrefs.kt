@@ -12,6 +12,8 @@ object SourcePrefs {
     @Volatile var lyricsOvh = true
     @Volatile var lyricsGenius = true
     @Volatile var lyricsYoutubeCaptions = true
+    @Volatile var sourcePiped = true
+    @Volatile var sourceSponsorBlock = true
     @Volatile var sourceOrder: List<String> =
         listOf("youtube_music","youtube","invidious","lrclib","better","captions","ovh","genius")
 
@@ -24,6 +26,8 @@ object SourcePrefs {
         lyricsOvh = value.lyricsOvh
         lyricsGenius = value.lyricsGenius
         lyricsYoutubeCaptions = value.lyricsYoutubeCaptions
+        sourcePiped = value.sourcePiped
+        sourceSponsorBlock = value.sourceSponsorBlock
         sourceOrder = value.sourceOrder.split(",").map { it.trim() }
             .filter { it.isNotBlank() }
     }
