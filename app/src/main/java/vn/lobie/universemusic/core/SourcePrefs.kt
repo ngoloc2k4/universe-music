@@ -12,6 +12,8 @@ object SourcePrefs {
     @Volatile var lyricsOvh = true
     @Volatile var lyricsGenius = true
     @Volatile var lyricsYoutubeCaptions = true
+    @Volatile var sourceOrder: List<String> =
+        listOf("youtube_music","youtube","invidious","lrclib","better","captions","ovh","genius")
 
     fun update(value: UniverseSettings) {
         sourceYoutubeMusic = value.sourceYoutubeMusic
@@ -22,5 +24,7 @@ object SourcePrefs {
         lyricsOvh = value.lyricsOvh
         lyricsGenius = value.lyricsGenius
         lyricsYoutubeCaptions = value.lyricsYoutubeCaptions
+        sourceOrder = value.sourceOrder.split(",").map { it.trim() }
+            .filter { it.isNotBlank() }
     }
 }
