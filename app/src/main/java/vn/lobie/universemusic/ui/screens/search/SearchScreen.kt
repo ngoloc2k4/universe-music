@@ -145,7 +145,7 @@ hideKeyboard()
                         ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (uiState.suggestions.isNotEmpty()) {
+                if (uiState.suggestions.isNotEmpty() && !hasResults) {
                     Column(
                         Modifier
                             .fillMaxWidth()
