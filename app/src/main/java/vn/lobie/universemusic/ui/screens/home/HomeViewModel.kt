@@ -148,7 +148,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             val dataSource = SongDataSource()
             // Load up to 4 shelves in parallel; each shelf appears
             // as soon as it finishes, kept in query order.
-            val gate = Semaphore(6)
+            val gate = Semaphore(3)
             val done = cached.toMutableMap()
             queries.mapIndexed { index, (title, query) ->
                 async {
