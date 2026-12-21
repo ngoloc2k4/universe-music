@@ -90,132 +90,91 @@ fun SearchScreen(
         (uiState.screenState as? ScreenState.Success)?.results?.isNotEmpty() == true
     LaunchedEffect(hasResults) {
         if (hasResults) {
-            hideKeyboard()
-            searchBarState.animateToCollapsed()
-            hideKeyboard()
+hideKeyboard()
         }
     }
-
-    val searchBarColors = SearchBarDefaults.appBarWithSearchColors(
-        appBarContainerColor = MaterialTheme.colorScheme.background,
-        scrolledAppBarContainerColor = MaterialTheme.colorScheme.background,
-        scrolledSearchBarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    )
 
     LaunchedEffect(textFieldState.text) {
         searchViewModel.onSearchFieldChange(textFieldState.text.toString())
     }
 
-    val inputField: @Composable () -> Unit = {
-        SearchBarDefaults.InputField(
-            textFieldState = textFieldState,
-            searchBarState = searchBarState,
-            colors = searchBarColors.searchBarColors.inputFieldColors,
-            onSearch = {
-                hideKeyboard()
-                searchViewModel.search()
-                scope.launch {
-                    searchBarState.animateToCollapsed()
-                    hideKeyboard()
-                }
-            },
-            placeholder = {
-                Text(
-                    modifier = Modifier.clearAndSetSemantics {},
-                    text = stringResource(R.string.search),
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = search,
-                    contentDescription = null,
-                )
-            },
-            trailingIcon = {
-                IconButton(
-                    onClick = {
-                        hideKeyboard()
-                        scope.launch {
-                            searchBarState.animateToCollapsed()
-                            hideKeyboard()
-                        }
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(
-                        imageVector = close,
-                        contentDescription = stringResource(R.string.close),
-                    )
-                }
-                if (textFieldState.text.isNotEmpty()) {
-                    IconButton(
-                        onClick = {
-                            textFieldState.setTextAndPlaceCursorAtEnd("")
-                            searchViewModel.onSearchFieldChange("")
-                            focusManager.clearFocus()
-                            scope.launch {
-                                searchBarState.animateToCollapsed()
-                            }
-                        },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = close,
-                            contentDescription = stringResource(R.string.close),
-                        )
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-    }
-    androidx.activity.compose.BackHandler(
-        enabled = searchBarState.currentValue ==
-            androidx.compose.material3.SearchBarValue.Expanded
-    ) {
-        hideKeyboard()
-        scope.launch {
-            searchBarState.animateToCollapsed()
-            hideKeyboard()
-        }
-    }
-
     Scaffold(
         topBar = {
-            AppBarWithSearch(
-                state = searchBarState,
-                colors = searchBarColors,
-                inputField = inputField,
-            )
-
-            ExpandedDockedSearchBarWithGap(
-                state = searchBarState,
-                inputField = inputField,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    uiState.suggestions.forEach { suggestion ->
-                        ListItem(
-                            content = { Text(suggestion) },
-                            leadingContent = { Icon(search, contentDescription = null) },
-                            shapes = ListItemDefaults.shapes(),
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier =
-                                Modifier
+                androidx.compose.material3.OutlinedTextField(
+                    value = textFieldState.text.toString(),
+                    onValueChange = { value ->
+                        textFieldState.setTextAndPlaceCursorAtEnd(value)
+                    },
+                    placeholder = { Text(stringResource(R.string.search)) },
+                    leadingIcon = {
+                        Icon(imageVector = search, contentDescription = null)
+                    },
+                    trailingIcon = {
+                        if (textFieldState.text.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    textFieldState.setTextAndPlaceCursorAtEnd("")
+                                    searchViewModel.onSearchFieldChange("")
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = close,
+                                    contentDescription =
+                                        stringResource(R.string.close)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    keyboardOptions =
+                        androidx.compose.foundation.text.KeyboardOptions(
+                            imeAction = androidx.compose.ui.text.input
+                                .ImeAction.Search
+                        ),
+                    keyboardActions =
+                        androidx.compose.foundation.text.KeyboardActions(
+                            onSearch = {
+                                hideKeyboard()
+                                searchViewModel.search()
+                            }
+                        ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (uiState.suggestions.isNotEmpty()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        uiState.suggestions.take(6).forEach { suggestion ->
+                            ListItem(
+                                content = { Text(suggestion) },
+                                leadingContent = {
+                                    Icon(search, contentDescription = null)
+                                },
+                                shapes = ListItemDefaults.shapes(),
+                                colors = ListItemDefaults.colors(
+                                    containerColor = Color.Transparent
+                                ),
+                                modifier = Modifier
                                     .clickable {
-                                        textFieldState.setTextAndPlaceCursorAtEnd(suggestion)
-                                        searchViewModel.onSearchFieldChange(suggestion)
-
-                                        focusManager.clearFocus()
-
-                                        scope.launch {
-                                            searchBarState.animateToCollapsed()
-                                        }
-
+                                        textFieldState
+                                            .setTextAndPlaceCursorAtEnd(
+                                                suggestion
+                                            )
+                                        searchViewModel
+                                            .onSearchFieldChange(suggestion)
+                                        hideKeyboard()
                                         searchViewModel.search()
                                     }
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                        )
+                            )
+                        }
                     }
                 }
             }

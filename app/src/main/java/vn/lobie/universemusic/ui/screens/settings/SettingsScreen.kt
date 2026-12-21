@@ -574,6 +574,8 @@ fun SettingsScreen(
                             Triple("captions", R.string.lyrics_captions, screenState.settings.lyricsYoutubeCaptions to PreferenceKeys.LYRICS_CAPTIONS),
                             Triple("ovh", R.string.lyrics_ovh, screenState.settings.lyricsOvh to PreferenceKeys.LYRICS_OVH),
                             Triple("genius", R.string.lyrics_genius, screenState.settings.lyricsGenius to PreferenceKeys.LYRICS_GENIUS),
+                            Triple("piped", R.string.source_piped, screenState.settings.sourcePiped to PreferenceKeys.SOURCE_PIPED),
+                            Triple("sponsorblock", R.string.source_sponsorblock, screenState.settings.sourceSponsorBlock to PreferenceKeys.SOURCE_SPONSORBLOCK),
                         )
                         val order = screenState.settings.sourceOrder
                             .split(",").map { it.trim() }
