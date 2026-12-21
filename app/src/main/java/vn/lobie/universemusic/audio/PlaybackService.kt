@@ -404,45 +404,71 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun startCrossfadeWatch(videoId: String) {
         crossfadeJob?.cancel()
-        val seconds =
-            vn.lobie.universemusic.core.SourcePrefs.crossfadeSeconds
-        if (seconds !in 5..10) return
         crossfadeJob = serviceScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(250)
+                // Read the setting every tick so enabling crossfade
+                // mid-track applies to the current track ending.
+                val seconds =
+                    vn.lobie.universemusic.core.SourcePrefs.crossfadeSeconds
+                if (seconds !in 5..10) continue
                 val state = withContext(Dispatchers.Main) {
-                    Triple(
+                    listOf(
                         player.currentMediaItem?.mediaId,
                         player.duration,
-                        player.currentPosition
+                        player.currentPosition,
+                        player.isPlaying,
+                        player.volume
                     )
                 }
-                if (state.first != videoId) return@launch
-                val duration = state.second
+                if (state[0] != videoId) return@launch
+                if (state[3] != true) continue
+                val duration = state[1] as Long
                 if (duration <= 0) continue
-                val remaining = duration - state.third
+                val remaining = duration - (state[2] as Long)
                 if (remaining in 1..(seconds * 1000L)) {
+                    // Fade relative to the user's base volume
+                    // (app volume + fixed dB), never to full.
+                    val baseVolume = (state[4] as Float).coerceIn(0f, 1f)
                     val steps = 20
                     for (i in steps downTo 0) {
-                        withContext(Dispatchers.Main) {
-                            player.volume = i.toFloat() / steps
+                        val playing = withContext(Dispatchers.Main) {
+                            player.volume = baseVolume * i / steps
+                            player.isPlaying
+                        }
+                        if (!playing) {
+                            withContext(Dispatchers.Main) {
+                                player.volume = baseVolume
+                            }
+                            return@launch
                         }
                         kotlinx.coroutines.delay(
                             (seconds * 1000L / steps).coerceAtLeast(50)
                         )
                     }
                     withContext(Dispatchers.Main) {
-                        if (player.hasNextMediaItem()) {
+                        if (player.hasNextMediaItem() && player.isPlaying) {
+                            player.volume = 0f
                             player.seekToNextMediaItem()
                             player.play()
                         }
-                        player.volume = 1.0f
+                    }
+                    // Fade the next track in to the same base volume.
+                    for (i in 0..steps) {
+                        withContext(Dispatchers.Main) {
+                            player.volume = baseVolume * i / steps
+                        }
+                        kotlinx.coroutines.delay(100)
+                    }
+                    withContext(Dispatchers.Main) {
+                        player.volume = baseVolume
                     }
                     return@launch
                 }
             }
         }
     }
+
 
     /** SponsorBlock: fetch segments, seek past sponsor/intro parts. */
     private fun startSponsorBlockSkip(videoId: String) {
