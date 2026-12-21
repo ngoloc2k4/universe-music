@@ -76,6 +76,8 @@ class DatastoreRepository(private val context: Context) {
         val LYRICS_GENIUS = booleanPreferencesKey("lyrics_genius")
         val LYRICS_CAPTIONS = booleanPreferencesKey("lyrics_captions")
         val SOURCE_ORDER = stringPreferencesKey("source_order")
+        val SOURCE_PIPED = booleanPreferencesKey("source_piped")
+        val SOURCE_SPONSORBLOCK = booleanPreferencesKey("source_sponsorblock")
     }
 
     /** Recent search queries, newest first, capped at 20. */
@@ -206,8 +208,10 @@ class DatastoreRepository(private val context: Context) {
             lyricsOvh = it[PreferenceKeys.LYRICS_OVH] ?: true,
             lyricsGenius = it[PreferenceKeys.LYRICS_GENIUS] ?: true,
             lyricsYoutubeCaptions = it[PreferenceKeys.LYRICS_CAPTIONS] ?: true,
+            sourcePiped = it[PreferenceKeys.SOURCE_PIPED] ?: true,
+            sourceSponsorBlock = it[PreferenceKeys.SOURCE_SPONSORBLOCK] ?: true,
             sourceOrder = it[PreferenceKeys.SOURCE_ORDER]
-                ?: "youtube_music,youtube,invidious,lrclib,better,captions,ovh,genius",
+                ?: "youtube_music,youtube,piped,invidious,lrclib,better,captions,ovh,genius,sponsorblock",
         ).also { vn.lobie.universemusic.core.SourcePrefs.update(it) }
     }
 

@@ -258,4 +258,6 @@
     <string name="check_sources">Kiểm tra nguồn</string>
     <string name="check_sources_subtitle">Thử kết nối từng nguồn</string>
     <string name="source_priority_hint">Thứ tự ưu tiên, dùng mũi tên để sắp xếp</string>
+    <string name="source_piped">Piped (dự phòng)</string>
+    <string name="source_sponsorblock">SponsorBlock</string>
 </resources>
