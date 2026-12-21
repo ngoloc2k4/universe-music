@@ -29,6 +29,7 @@ data class UniverseSettings(
     val normalizeAudio: Boolean = true,
     val volumeDb: Int = 0,
     val infinitePlay: Boolean = true,
+    val crossfadeSeconds: Int = 0,
     val sourceYoutubeMusic: Boolean = true,
     val sourceYoutube: Boolean = true,
     val sourceInvidious: Boolean = true,
