@@ -75,6 +75,14 @@ fun NavigationRoot(modifier: Modifier = Modifier) {
         val miniPlayerBottomPadding by animateDpAsState(
             targetValue = if (!screenConfig.showBottomBar) {
                 WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            } else if (with(LocalDensity.current) {
+                    LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
+                }
+            ) {
+                // Tablet: bottom bar is replaced by the rail, so lift
+                // the mini player above the system navigation bar.
+                WindowInsets.navigationBars.asPaddingValues()
+                    .calculateBottomPadding() + 16.dp
             } else {
                 bottomBarHeightDp
             },

@@ -109,6 +109,26 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                     (if (vi) "nhạc mới phát hành" else "new music releases"),
                 (if (vi) "Top nghệ sĩ" else "Top artists") to
                     (if (vi) "ca sĩ nổi tiếng nhất" else "top artists songs"),
+                (if (vi) "V-Pop" else "V-Pop") to
+                    (if (vi) "nhạc việt hot nhất" else "vietnamese pop hits"),
+                (if (vi) "K-Pop" else "K-Pop") to
+                    (if (vi) "nhạc kpop hay nhất" else "kpop hits"),
+                (if (vi) "US-UK" else "US-UK") to
+                    (if (vi) "nhạc âu mỹ hay nhất" else "us uk top hits"),
+                (if (vi) "Rap Việt" else "Rap") to
+                    (if (vi) "rap việt hay nhất" else "best rap songs"),
+                (if (vi) "Indie" else "Indie") to
+                    (if (vi) "nhạc indie việt" else "indie music"),
+                (if (vi) "Lo-fi" else "Lo-fi") to
+                    (if (vi) "nhạc lofi chill" else "lofi chill beats"),
+                (if (vi) "Piano" else "Piano") to
+                    (if (vi) "nhạc piano không lời" else "piano instrumental"),
+                (if (vi) "Bolero" else "Bolero") to
+                    (if (vi) "nhạc bolero trữ tình" else "bolero songs"),
+                (if (vi) "Remix" else "Remix") to
+                    (if (vi) "nhạc remix vinahouse" else "remix hits"),
+                (if (vi) "Song ca" else "Duets") to
+                    (if (vi) "nhạc song ca hay nhất" else "best duets"),
             )
             // Per-shelf session cache: shelves already loaded show
             // instantly; only missing ones are fetched again, so a
@@ -128,7 +148,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             val dataSource = SongDataSource()
             // Load up to 4 shelves in parallel; each shelf appears
             // as soon as it finishes, kept in query order.
-            val gate = Semaphore(4)
+            val gate = Semaphore(6)
             val done = cached.toMutableMap()
             queries.mapIndexed { index, (title, query) ->
                 async {
@@ -146,7 +166,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 }
                                 seconds in 60..600
                             }
-                            .take(12)
+                            .take(24)
                         if (songs.isNotEmpty()) {
                             synchronized(done) { done[index] = HomeShelf(title, songs) }
                             synchronized(cachedShelves) {
