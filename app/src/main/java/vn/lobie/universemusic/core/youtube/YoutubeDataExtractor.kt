@@ -1371,9 +1371,12 @@ object YoutubeDataExtractor {
         // that fallback crashes with NoSuchMethodError, so skip it
         // there and never let it take the process down.
         if (android.os.Build.VERSION.SDK_INT < 33) {
+            // Last resort on old devices: Invidious latest_version.
+            resolveInvidiousStream(song.youtubeId)?.let { url ->
+                return StreamFormats(audioUrl = url, videos = emptyList())
+            }
             throw Exception(
-                "${song.youtubeId} : No stream from anonymous clients " +
-                    "and NewPipe fallback needs API 33+"
+                "${song.youtubeId} : No stream from any source"
             )
         }
         printd("${song.youtubeId} : Falling back to NewPipe for streams")
@@ -1384,6 +1387,23 @@ object YoutubeDataExtractor {
             throw Exception("${song.youtubeId} : Stream resolve failed", e)
         }
     }
+
+    private suspend fun resolveInvidiousStream(videoId: String): String? =
+        withContext(Dispatchers.IO) {
+            for (instance in Constants.YoutubeApi.Invidious.INSTANCES) {
+                val url = "$instance/latest_version?id=$videoId&itag=140"
+                val ok = runCatching {
+                    val request = okhttp3.Request.Builder().url(url)
+                        .header("Range", "bytes=0-0").build()
+                    vn.lobie.universemusic.core.UniverseHttpClient.client
+                        .newCall(request).execute().use {
+                            it.isSuccessful || it.code == 206 || it.code == 302
+                        }
+                }.getOrDefault(false)
+                if (ok) return@withContext url
+            }
+            null
+        }
 
     private suspend fun resolveAnonymousStreamFormats(
         videoId: String,

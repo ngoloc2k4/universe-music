@@ -255,4 +255,7 @@
     <string name="lyrics_captions">Lời: phụ đề YouTube</string>
     <string name="lyrics_ovh">Lời: lyrics.ovh</string>
     <string name="lyrics_genius">Lời: Genius</string>
+    <string name="check_sources">Kiểm tra nguồn</string>
+    <string name="check_sources_subtitle">Thử kết nối từng nguồn</string>
+    <string name="source_priority_hint">Thứ tự ưu tiên, dùng mũi tên để sắp xếp</string>
 </resources>

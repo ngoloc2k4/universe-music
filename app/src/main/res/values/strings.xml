@@ -267,4 +267,7 @@
     <string name="lyrics_captions">Lyrics: YouTube captions</string>
     <string name="lyrics_ovh">Lyrics: lyrics.ovh</string>
     <string name="lyrics_genius">Lyrics: Genius</string>
+    <string name="check_sources">Check sources</string>
+    <string name="check_sources_subtitle">Test every source connection</string>
+    <string name="source_priority_hint">Priority order, use arrows to reorder</string>
 </resources>

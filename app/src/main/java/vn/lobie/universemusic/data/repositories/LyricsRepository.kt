@@ -25,12 +25,15 @@ class LyricsRepository(
     private fun activeProviders(): List<LyricsProvider> {
         providers?.let { return it }
         val prefs = vn.lobie.universemusic.core.SourcePrefs
-        return buildList {
-            if (prefs.lyricsLrclib) add(LrcLibProvider())
-            if (prefs.lyricsBetterLyrics) add(BetterLyricsProvider())
-            if (prefs.lyricsYoutubeCaptions) add(YoutubeCaptionsProvider())
-            if (prefs.lyricsOvh) add(LyricsOvhProvider())
-            if (prefs.lyricsGenius) add(GeniusProvider())
+        val byKey = mapOf(
+            "lrclib" to (prefs.lyricsLrclib to { LrcLibProvider() }),
+            "better" to (prefs.lyricsBetterLyrics to { BetterLyricsProvider() }),
+            "captions" to (prefs.lyricsYoutubeCaptions to { YoutubeCaptionsProvider() }),
+            "ovh" to (prefs.lyricsOvh to { LyricsOvhProvider() }),
+            "genius" to (prefs.lyricsGenius to { GeniusProvider() }),
+        )
+        return prefs.sourceOrder.mapNotNull { key ->
+            byKey[key]?.takeIf { it.first }?.second?.invoke()
         }
     }
     suspend fun getLyrics(song: Song): Lyrics? = coroutineScope {
