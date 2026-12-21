@@ -154,8 +154,17 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 async {
                     if (index in cached) return@async
                     gate.withPermit {
-                        val songs = runCatching { dataSource.search(query) }
+                        var raw = runCatching { dataSource.search(query) }
                             .getOrNull().orEmpty()
+                        if (raw.isEmpty()) {
+                            // One retry: a flaky first load must not
+                            // leave the homepage empty.
+                            raw = runCatching { dataSource.search(query) }
+                                .getOrNull().orEmpty()
+                        }
+                        vn.lobie.universemusic.core.helpers.LogHelper
+                            .printd("Home shelf '$title': ${raw.size} songs")
+                        val songs = raw
                             .filter { song ->
                                 val parts = song.duration.split(":")
                                     .mapNotNull { it.toIntOrNull() }
@@ -164,7 +173,10 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                     3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
                                     else -> 0
                                 }
-                                seconds in 60..600
+                                // Unknown duration (blank in some
+                                // search results) must not empty the
+                                // whole shelf.
+                                seconds == 0 || seconds in 60..600
                             }
                             .take(24)
                         if (songs.isNotEmpty()) {
