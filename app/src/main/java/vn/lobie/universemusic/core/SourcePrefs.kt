@@ -12,6 +12,7 @@ object SourcePrefs {
     @Volatile var lyricsOvh = true
     @Volatile var lyricsGenius = true
     @Volatile var lyricsYoutubeCaptions = true
+    @Volatile var crossfadeSeconds = 0
     @Volatile var sourcePiped = true
     @Volatile var sourceSponsorBlock = true
     @Volatile var sourceOrder: List<String> =
@@ -26,6 +27,7 @@ object SourcePrefs {
         lyricsOvh = value.lyricsOvh
         lyricsGenius = value.lyricsGenius
         lyricsYoutubeCaptions = value.lyricsYoutubeCaptions
+        crossfadeSeconds = value.crossfadeSeconds
         sourcePiped = value.sourcePiped
         sourceSponsorBlock = value.sourceSponsorBlock
         sourceOrder = value.sourceOrder.split(",").map { it.trim() }

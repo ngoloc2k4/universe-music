@@ -272,4 +272,6 @@
     <string name="source_priority_hint">Priority order, use arrows to reorder</string>
     <string name="source_piped">Piped (backup)</string>
     <string name="source_sponsorblock">SponsorBlock</string>
+    <string name="crossfade">Seamless crossfade</string>
+    <string name="crossfade_off">Off</string>
 </resources>

@@ -67,6 +67,7 @@ class DatastoreRepository(private val context: Context) {
         val VOLUME_DB = intPreferencesKey("volume_db")
         val PLAY_HISTORY = stringPreferencesKey("play_history")
         val INFINITE_PLAY = booleanPreferencesKey("infinite_play")
+        val CROSSFADE_SECONDS = intPreferencesKey("crossfade_seconds")
         val SOURCE_YOUTUBE_MUSIC = booleanPreferencesKey("source_youtube_music")
         val SOURCE_YOUTUBE = booleanPreferencesKey("source_youtube")
         val SOURCE_INVIDIOUS = booleanPreferencesKey("source_invidious")
@@ -200,6 +201,7 @@ class DatastoreRepository(private val context: Context) {
             normalizeAudio = it[PreferenceKeys.NORMALIZE_AUDIO] ?: true,
             volumeDb = it[PreferenceKeys.VOLUME_DB] ?: 0,
             infinitePlay = it[PreferenceKeys.INFINITE_PLAY] ?: true,
+            crossfadeSeconds = it[PreferenceKeys.CROSSFADE_SECONDS] ?: 0,
             sourceYoutubeMusic = it[PreferenceKeys.SOURCE_YOUTUBE_MUSIC] ?: true,
             sourceYoutube = it[PreferenceKeys.SOURCE_YOUTUBE] ?: true,
             sourceInvidious = it[PreferenceKeys.SOURCE_INVIDIOUS] ?: true,

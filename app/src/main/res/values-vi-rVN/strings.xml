@@ -260,4 +260,6 @@
     <string name="source_priority_hint">Thứ tự ưu tiên, dùng mũi tên để sắp xếp</string>
     <string name="source_piped">Piped (dự phòng)</string>
     <string name="source_sponsorblock">SponsorBlock</string>
+    <string name="crossfade">Chuyển bài liền mạch (remix)</string>
+    <string name="crossfade_off">Tắt</string>
 </resources>

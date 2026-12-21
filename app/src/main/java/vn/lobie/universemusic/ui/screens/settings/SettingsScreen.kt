@@ -517,6 +517,45 @@ fun SettingsScreen(
                             }
                         )
                         SettingSpacer()
+                        SettingsItem(
+                            leadingIcon = info,
+                            onClick = {},
+                            title = stringResource(R.string.crossfade),
+                            subtitle = if (
+                                screenState.settings.crossfadeSeconds == 0
+                            ) {
+                                stringResource(R.string.crossfade_off)
+                            } else {
+                                "${screenState.settings.crossfadeSeconds}s"
+                            }
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement =
+                                Arrangement.SpaceEvenly
+                        ) {
+                            listOf(0, 5, 6, 7, 8, 9, 10).forEach { sec ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = screenState.settings
+                                        .crossfadeSeconds == sec,
+                                    onClick = {
+                                        settingsViewModel.updateSetting(
+                                            PreferenceKeys.CROSSFADE_SECONDS,
+                                            sec
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            if (sec == 0) "Off"
+                                            else "${sec}s"
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                        SettingSpacer()
                         var sourcesExpanded by remember {
                             mutableStateOf(false)
                         }
