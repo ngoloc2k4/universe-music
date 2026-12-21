@@ -14,6 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Row
@@ -524,112 +527,153 @@ fun SettingsScreen(
                             onClick = { sourcesExpanded = !sourcesExpanded }
                         )
                         if (sourcesExpanded) {
-                            val sourceRows = listOf(
-                                Triple("youtube_music", R.string.source_youtube_music, screenState.settings.sourceYoutubeMusic to PreferenceKeys.SOURCE_YOUTUBE_MUSIC),
-                                Triple("youtube", R.string.source_youtube, screenState.settings.sourceYoutube to PreferenceKeys.SOURCE_YOUTUBE),
-                                Triple("invidious", R.string.source_invidious, screenState.settings.sourceInvidious to PreferenceKeys.SOURCE_INVIDIOUS),
-                                Triple("lrclib", R.string.lyrics_lrclib, screenState.settings.lyricsLrclib to PreferenceKeys.LYRICS_LRCLIB),
-                                Triple("better", R.string.lyrics_better, screenState.settings.lyricsBetterLyrics to PreferenceKeys.LYRICS_BETTER),
-                                Triple("captions", R.string.lyrics_captions, screenState.settings.lyricsYoutubeCaptions to PreferenceKeys.LYRICS_CAPTIONS),
-                                Triple("ovh", R.string.lyrics_ovh, screenState.settings.lyricsOvh to PreferenceKeys.LYRICS_OVH),
-                                Triple("genius", R.string.lyrics_genius, screenState.settings.lyricsGenius to PreferenceKeys.LYRICS_GENIUS),
-                            )
-                            val order = screenState.settings.sourceOrder
-                                .split(",").map { it.trim() }
-                                .filter { key -> sourceRows.any { it.first == key } }
-                                .ifEmpty { sourceRows.map { it.first } }
-                            var checkResults by remember {
-                                mutableStateOf<Map<String, String>>(emptyMap())
-                            }
-                            val checkScope = rememberCoroutineScope()
-                            SettingsItem(
-                                title = stringResource(R.string.check_sources),
-                                subtitle = stringResource(R.string.check_sources_subtitle),
-                                leadingIcon = sensors,
-                                onClick = {
-                                    checkResults = order.associateWith { "…" }
-                                    checkScope.launch {
-                                        val urls = mapOf(
-                                            "youtube_music" to "https://music.youtube.com",
-                                            "youtube" to "https://www.youtube.com",
-                                            "invidious" to "https://invidious.projectsegfau.lt",
-                                            "lrclib" to "https://lrclib.net",
-                                            "better" to "https://lyrics-api.betterlyrics.org",
-                                            "captions" to "https://www.youtube.com/api/timedtext",
-                                            "ovh" to "https://api.lyrics.ovh",
-                                            "genius" to "https://genius.com",
-                                        )
-                                        checkResults = order.associateWith { key ->
-                                            val started = System.currentTimeMillis()
-                                            val ok = runCatching {
-                                                kotlinx.coroutines.withContext(
-                                                    kotlinx.coroutines.Dispatchers.IO
-                                                ) {
-                                                    val request = okhttp3.Request.Builder()
-                                                        .url(urls[key] ?: "")
-                                                        .header("User-Agent", "UniverseMusic")
-                                                        .build()
-                                                    vn.lobie.universemusic.core
-                                                        .UniverseHttpClient.client
-                                                        .newCall(request).execute()
-                                                        .use { it.code < 500 }
+                            androidx.compose.ui.window.Dialog(
+                                onDismissRequest = { sourcesExpanded = false }
+                            ) {
+                                androidx.compose.material3.Surface(
+                                    shape = androidx.compose.foundation.shape
+                                        .RoundedCornerShape(24.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 640.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(vertical = 12.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp),
+                                            horizontalArrangement =
+                                                Arrangement.SpaceBetween,
+                                            verticalAlignment =
+                                                Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                stringResource(R.string.sources),
+                                                style = MaterialTheme.typography
+                                                    .titleLarge
+                                            )
+                                            TextButton(
+                                                onClick = {
+                                                    sourcesExpanded = false
                                                 }
-                                            }.getOrDefault(false)
-                                            if (ok) {
-                                                "✓ ${System.currentTimeMillis() - started}ms"
-                                            } else {
-                                                "✗"
+                                            ) {
+                                                Text(stringResource(R.string.close))
                                             }
+                                        }
+                        val sourceRows = listOf(
+                            Triple("youtube_music", R.string.source_youtube_music, screenState.settings.sourceYoutubeMusic to PreferenceKeys.SOURCE_YOUTUBE_MUSIC),
+                            Triple("youtube", R.string.source_youtube, screenState.settings.sourceYoutube to PreferenceKeys.SOURCE_YOUTUBE),
+                            Triple("invidious", R.string.source_invidious, screenState.settings.sourceInvidious to PreferenceKeys.SOURCE_INVIDIOUS),
+                            Triple("lrclib", R.string.lyrics_lrclib, screenState.settings.lyricsLrclib to PreferenceKeys.LYRICS_LRCLIB),
+                            Triple("better", R.string.lyrics_better, screenState.settings.lyricsBetterLyrics to PreferenceKeys.LYRICS_BETTER),
+                            Triple("captions", R.string.lyrics_captions, screenState.settings.lyricsYoutubeCaptions to PreferenceKeys.LYRICS_CAPTIONS),
+                            Triple("ovh", R.string.lyrics_ovh, screenState.settings.lyricsOvh to PreferenceKeys.LYRICS_OVH),
+                            Triple("genius", R.string.lyrics_genius, screenState.settings.lyricsGenius to PreferenceKeys.LYRICS_GENIUS),
+                        )
+                        val order = screenState.settings.sourceOrder
+                            .split(",").map { it.trim() }
+                            .filter { key -> sourceRows.any { it.first == key } }
+                            .ifEmpty { sourceRows.map { it.first } }
+                        var checkResults by remember {
+                            mutableStateOf<Map<String, String>>(emptyMap())
+                        }
+                        val checkScope = rememberCoroutineScope()
+                        SettingsItem(
+                            title = stringResource(R.string.check_sources),
+                            subtitle = stringResource(R.string.check_sources_subtitle),
+                            leadingIcon = sensors,
+                            onClick = {
+                                checkResults = order.associateWith { "…" }
+                                checkScope.launch {
+                                    val urls = mapOf(
+                                        "youtube_music" to "https://music.youtube.com",
+                                        "youtube" to "https://www.youtube.com",
+                                        "invidious" to "https://invidious.projectsegfau.lt",
+                                        "lrclib" to "https://lrclib.net",
+                                        "better" to "https://lyrics-api.betterlyrics.org",
+                                        "captions" to "https://www.youtube.com/api/timedtext",
+                                        "ovh" to "https://api.lyrics.ovh",
+                                        "genius" to "https://genius.com",
+                                    )
+                                    checkResults = order.associateWith { key ->
+                                        val started = System.currentTimeMillis()
+                                        val ok = runCatching {
+                                            kotlinx.coroutines.withContext(
+                                                kotlinx.coroutines.Dispatchers.IO
+                                            ) {
+                                                val request = okhttp3.Request.Builder()
+                                                    .url(urls[key] ?: "")
+                                                    .header("User-Agent", "UniverseMusic")
+                                                    .build()
+                                                vn.lobie.universemusic.core
+                                                    .UniverseHttpClient.client
+                                                    .newCall(request).execute()
+                                                    .use { it.code < 500 }
+                                            }
+                                        }.getOrDefault(false)
+                                        if (ok) {
+                                            "✓ ${System.currentTimeMillis() - started}ms"
+                                        } else {
+                                            "✗"
                                         }
                                     }
                                 }
-                            )
-                            order.forEachIndexed { index, key ->
-                                val row = sourceRows.first { it.first == key }
-                                BooleanSettingItem(
-                                    title = "${index + 1}. " +
-                                        stringResource(row.second) +
-                                        (checkResults[key]?.let { "  $it" } ?: ""),
-                                    subtitle = stringResource(R.string.source_priority_hint),
-                                    leadingIcon = memory,
-                                    value = row.third.first,
-                                    onToggle = {
-                                        settingsViewModel.updateSetting(
-                                            row.third.second, it
-                                        )
-                                    }
-                                )
-                                Row(
-                                    modifier = Modifier.padding(
-                                        start = 16.dp, end = 16.dp
+                            }
+                        )
+                        order.forEachIndexed { index, key ->
+                            val row = sourceRows.first { it.first == key }
+                            BooleanSettingItem(
+                                title = "${index + 1}. " +
+                                    stringResource(row.second) +
+                                    (checkResults[key]?.let { "  $it" } ?: ""),
+                                subtitle = stringResource(R.string.source_priority_hint),
+                                leadingIcon = memory,
+                                value = row.third.first,
+                                onToggle = {
+                                    settingsViewModel.updateSetting(
+                                        row.third.second, it
                                     )
-                                ) {
-                                    TextButton(
-                                        onClick = {
-                                            if (index > 0) {
-                                                val newOrder = order.toMutableList()
-                                                newOrder[index] = order[index - 1]
-                                                newOrder[index - 1] = key
-                                                settingsViewModel.updateSetting(
-                                                    PreferenceKeys.SOURCE_ORDER,
-                                                    newOrder.joinToString(",")
-                                                )
-                                            }
+                                }
+                            )
+                            Row(
+                                modifier = Modifier.padding(
+                                    start = 16.dp, end = 16.dp
+                                )
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        if (index > 0) {
+                                            val newOrder = order.toMutableList()
+                                            newOrder[index] = order[index - 1]
+                                            newOrder[index - 1] = key
+                                            settingsViewModel.updateSetting(
+                                                PreferenceKeys.SOURCE_ORDER,
+                                                newOrder.joinToString(",")
+                                            )
                                         }
-                                    ) { Text("↑") }
-                                    TextButton(
-                                        onClick = {
-                                            if (index < order.lastIndex) {
-                                                val newOrder = order.toMutableList()
-                                                newOrder[index] = order[index + 1]
-                                                newOrder[index + 1] = key
-                                                settingsViewModel.updateSetting(
-                                                    PreferenceKeys.SOURCE_ORDER,
-                                                    newOrder.joinToString(",")
-                                                )
-                                            }
+                                    }
+                                ) { Text("↑") }
+                                TextButton(
+                                    onClick = {
+                                        if (index < order.lastIndex) {
+                                            val newOrder = order.toMutableList()
+                                            newOrder[index] = order[index + 1]
+                                            newOrder[index + 1] = key
+                                            settingsViewModel.updateSetting(
+                                                PreferenceKeys.SOURCE_ORDER,
+                                                newOrder.joinToString(",")
+                                            )
                                         }
-                                    ) { Text("↓") }
+                                    }
+                                ) { Text("↓") }
+                            }
+                        }
+                                    }
                                 }
                             }
                         }
