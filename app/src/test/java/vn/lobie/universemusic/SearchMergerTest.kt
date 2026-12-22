@@ -28,6 +28,18 @@ class SearchMergerTest {
     }
 
     @Test
+    fun `korean query still scores title matches`() {
+        val merged = SearchMerger.merge(
+            "봄날",
+            listOf(
+                song("a", "Random Track", SongSource.YOUTUBE_MUSIC),
+                song("b", "봄날 Spring Day", SongSource.YOUTUBE_VIDEO),
+            ),
+        )
+        assertEquals(listOf("b", "a"), merged.map { it.youtubeId })
+    }
+
+    @Test
     fun `blank ids are dropped`() {
         val merged = SearchMerger.merge(
             "x",

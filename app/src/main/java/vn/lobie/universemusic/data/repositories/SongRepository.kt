@@ -6,6 +6,7 @@ import vn.lobie.universemusic.data.database.AppDatabase
 import vn.lobie.universemusic.data.datasources.SongDataSource
 import vn.lobie.universemusic.extensions.toException
 import vn.lobie.universemusic.models.Song
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -47,6 +48,10 @@ class SongRepository(
                 )
             }
         }.catch { e ->
+            // Cancellation is how a superseded search/autocomplete
+            // stops; turning it into an Error would let the stale
+            // lookup clear or overwrite the current one.
+            if (e is CancellationException) throw e
             emit(ApiResult.Error(e.toException()))
         }.flowOn(Dispatchers.IO)
     }
@@ -61,6 +66,10 @@ class SongRepository(
                 emit(ApiResult.Success(songDataSource.searchAutoComplete(query)))
             }
         }.catch { e ->
+            // Cancellation is how a superseded search/autocomplete
+            // stops; turning it into an Error would let the stale
+            // lookup clear or overwrite the current one.
+            if (e is CancellationException) throw e
             emit(ApiResult.Error(e.toException()))
         }.flowOn(Dispatchers.IO)
     }
@@ -71,6 +80,10 @@ class SongRepository(
             emit(ApiResult.Loading)
             emit(ApiResult.Success(songDataSource.getSongInfo(songId)))
         }.catch { e ->
+            // Cancellation is how a superseded search/autocomplete
+            // stops; turning it into an Error would let the stale
+            // lookup clear or overwrite the current one.
+            if (e is CancellationException) throw e
             emit(ApiResult.Error(e.toException()))
         }.flowOn(Dispatchers.IO)
     }

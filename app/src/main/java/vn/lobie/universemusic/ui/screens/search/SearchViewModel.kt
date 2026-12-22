@@ -15,11 +15,17 @@ import vn.lobie.universemusic.models.Song
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class SearchViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(SearchState())
     val uiState = _uiState.asStateFlow()
+
+    private var autocompleteJob: Job? = null
+    private var searchJob: Job? = null
+    private var submittedQuery: String? = null
 
     private val datastoreRepository = DatastoreRepository(application)
     val songRepository = SongRepository(application)
@@ -52,21 +58,26 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
 
     fun search() {
-        viewModelScope.launch {
-            if (_uiState.value.search.isBlank()) {
+        // A submitted search supersedes pending suggestions and any
+        // earlier search still in flight; without cancelling, a slow
+        // earlier query could overwrite the newer results.
+        autocompleteJob?.cancel()
+        searchJob?.cancel()
+        val query = _uiState.value.search
+        submittedQuery = query
+        _uiState.update { it.copy(suggestions = listOf()) }
+        searchJob = viewModelScope.launch {
+            if (query.isBlank()) {
                 _uiState.update {
-                    _uiState.value.copy(
-                        screenState =
-                            ScreenState.Success(results = listOf())
-                    )
+                    it.copy(screenState = ScreenState.Success(results = listOf()))
                 }
                 return@launch
             }
 
-            datastoreRepository.addSearchHistory(_uiState.value.search)
-            songRepository.search(_uiState.value.search).collect { apiResult ->
+            datastoreRepository.addSearchHistory(query)
+            songRepository.search(query).collect { apiResult ->
                 _uiState.update {
-                    _uiState.value.copy(
+                    it.copy(
                         screenState = when (apiResult) {
                             ApiResult.Loading -> ScreenState.Loading
                             is ApiResult.Error -> ScreenState.Error(apiResult.exception)
@@ -78,7 +89,6 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
-
     }
 
 
@@ -103,21 +113,32 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
 
     fun onSearchFieldChange(newValue: String) {
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(search = newValue)
-            }
-
+        _uiState.update { it.copy(search = newValue) }
+        // Cancel the previous lookup and debounce: one request per
+        // keystroke raced, so suggestions for an older, shorter
+        // query could land after (and replace) the current ones.
+        autocompleteJob?.cancel()
+        // Tapping a suggestion/history entry sets the text, which
+        // re-fires this via LaunchedEffect after search() started;
+        // do not revive autocomplete for the submitted query.
+        if (newValue == submittedQuery && searchJob?.isActive == true) {
+            _uiState.update { it.copy(suggestions = listOf()) }
+            return
+        }
+        if (newValue.isBlank()) {
+            _uiState.update { it.copy(suggestions = listOf()) }
+            return
+        }
+        autocompleteJob = viewModelScope.launch {
+            delay(AUTOCOMPLETE_DEBOUNCE_MS)
             songRepository.searchAutocomplete(newValue).collect { apiResult ->
+                if (_uiState.value.search != newValue) return@collect
                 _uiState.update {
-                    _uiState.value.copy(
+                    it.copy(
                         suggestions = when (apiResult) {
-                            is ApiResult.Success -> {
-                                apiResult.data
-                            }
-
+                            is ApiResult.Success -> apiResult.data
                             is ApiResult.Error -> listOf()
-                            ApiResult.Loading -> _uiState.value.suggestions
+                            ApiResult.Loading -> it.suggestions
                         }
                     )
                 }
@@ -127,6 +148,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
 
     companion object {
+        private const val AUTOCOMPLETE_DEBOUNCE_MS = 250L
+
         fun Factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 SearchViewModel(application)
