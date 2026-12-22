@@ -416,74 +416,184 @@ class PlaybackService : MediaLibraryService() {
      */
     private var fadeInJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * Track the fade-out just transitioned to, whose fade-in must
+     * survive its own onMediaItemTransition. Without this, whether
+     * the fade-in lived depended on callback order: a transition
+     * callback arriving after the fade-in started cancelled it and
+     * snapped the volume to full.
+     */
+    @Volatile private var pendingFadeInForId: String? = null
+
+    private data class PlayerSnapshot(
+        val mediaId: String?,
+        val durationMs: Long,
+        val positionMs: Long,
+        val isPlaying: Boolean,
+        val hasNext: Boolean,
+    )
+
+    private suspend fun playerSnapshot(): PlayerSnapshot =
+        withContext(Dispatchers.Main) {
+            PlayerSnapshot(
+                mediaId = player.currentMediaItem?.mediaId,
+                durationMs = player.duration,
+                positionMs = player.currentPosition,
+                isPlaying = player.isPlaying,
+                hasNext = player.hasNextMediaItem(),
+            )
+        }
+
+    private enum class FadeOutcome { DONE, ABORT_REWATCH, TRACK_GONE }
+
     private fun startCrossfadeWatch(videoId: String) {
         crossfadeJob?.cancel()
-        fadeInJob?.cancel()
-        // A new track always starts from the true base volume.
-        fadeFactor = 1.0f
-        applyOutputVolume()
+        if (pendingFadeInForId == videoId) {
+            // Crossfade brought us here: keep the near-zero fade
+            // factor and any fade-in already running for this track.
+            pendingFadeInForId = null
+        } else {
+            pendingFadeInForId = null
+            fadeInJob?.cancel()
+            // A new track always starts from the true base volume.
+            fadeFactor = 1.0f
+            applyOutputVolume()
+        }
         crossfadeJob = serviceScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(250)
                 val seconds =
                     vn.lobie.universemusic.core.SourcePrefs.crossfadeSeconds
                 if (seconds !in 5..10) continue
-                val state = withContext(Dispatchers.Main) {
-                    listOf(
-                        player.currentMediaItem?.mediaId,
-                        player.duration,
-                        player.currentPosition,
-                        player.isPlaying
-                    )
-                }
-                if (state[0] != videoId) return@launch
-                if (state[3] != true) continue
-                val duration = state[1] as Long
-                if (duration <= 0) continue
-                val remaining = duration - (state[2] as Long)
+                val snap = playerSnapshot()
+                if (snap.mediaId != videoId) return@launch
+                // Nothing to crossfade into on the last track:
+                // let it play out at full volume.
+                if (!snap.isPlaying || !snap.hasNext ||
+                    snap.durationMs <= 0
+                ) continue
+                val remaining = snap.durationMs - snap.positionMs
                 if (remaining in 1..(seconds * 1000L)) {
-                    val fadeMs = remaining.coerceAtMost(seconds * 1000L)
-                    val steps = 20
-                    for (i in steps downTo 0) {
-                        val playing = withContext(Dispatchers.Main) {
-                            fadeFactor = i.toFloat() / steps
-                            applyOutputVolume()
-                            player.isPlaying
-                        }
-                        if (!playing) {
-                            fadeFactor = 1.0f
-                            withContext(Dispatchers.Main) {
-                                applyOutputVolume()
-                            }
-                            return@launch
-                        }
-                        kotlinx.coroutines.delay(
-                            (fadeMs / steps).coerceAtLeast(30)
-                        )
+                    when (runFadeOut(videoId, seconds * 1000L)) {
+                        FadeOutcome.DONE,
+                        FadeOutcome.TRACK_GONE -> return@launch
+                        // Paused, seeked back or crossfade turned
+                        // off mid-fade: volume is restored and the
+                        // watch stays alive, so resuming or reaching
+                        // the end again still fades.
+                        FadeOutcome.ABORT_REWATCH -> continue
                     }
-                    withContext(Dispatchers.Main) {
-                        if (player.hasNextMediaItem() && player.isPlaying) {
-                            player.seekToNextMediaItem()
-                            player.play()
-                        }
-                    }
-                    // Fade-in runs in its own job so the track
-                    // transition cannot cancel it mid-fade.
-                    fadeInJob?.cancel()
-                    fadeInJob = serviceScope.launch {
-                        for (i in 0..steps) {
-                            fadeFactor = i.toFloat() / steps
-                            withContext(Dispatchers.Main) {
-                                applyOutputVolume()
-                            }
-                            kotlinx.coroutines.delay(100)
-                        }
+                }
+            }
+        }
+    }
+
+    private suspend fun runFadeOut(
+        videoId: String,
+        windowMs: Long,
+    ): FadeOutcome {
+        while (true) {
+            val seconds =
+                vn.lobie.universemusic.core.SourcePrefs.crossfadeSeconds
+            val snap = playerSnapshot()
+            val remaining = if (snap.durationMs > 0) {
+                snap.durationMs - snap.positionMs
+            } else {
+                Long.MAX_VALUE
+            }
+            when (
+                CrossfadeLogic.decide(
+                    expectedId = videoId,
+                    currentId = snap.mediaId,
+                    isPlaying = snap.isPlaying,
+                    crossfadeEnabled = seconds in 5..10,
+                    remainingMs = remaining,
+                    windowMs = windowMs,
+                )
+            ) {
+                CrossfadeLogic.FadeStep.TRACK_GONE ->
+                    // Manual skip or natural end: the new track's
+                    // watch owns the volume; never skip again.
+                    return FadeOutcome.TRACK_GONE
+                CrossfadeLogic.FadeStep.ABORT_REWATCH -> {
+                    fadeFactor = 1.0f
+                    withContext(Dispatchers.Main) { applyOutputVolume() }
+                    return FadeOutcome.ABORT_REWATCH
+                }
+                CrossfadeLogic.FadeStep.CONTINUE -> {
+                    // Volume follows the actual remaining time, so
+                    // seeking inside the window stays in sync.
+                    fadeFactor =
+                        CrossfadeLogic.fadeFactor(remaining, windowMs)
+                    withContext(Dispatchers.Main) { applyOutputVolume() }
+                    kotlinx.coroutines.delay(100)
+                }
+                CrossfadeLogic.FadeStep.FINISH -> break
+            }
+        }
+        // Transition + fade-in must complete even though the track
+        // change cancels this watch job (startCrossfadeWatch for
+        // the next track). The checks inside run on the main
+        // thread, atomic against a manual skip from the UI.
+        var outcome = FadeOutcome.DONE
+        var transitionedTo: String? = null
+        withContext(kotlinx.coroutines.NonCancellable) {
+            withContext(Dispatchers.Main) {
+                when {
+                    player.currentMediaItem?.mediaId != videoId ->
+                        outcome = FadeOutcome.TRACK_GONE
+                    !player.isPlaying -> {
                         fadeFactor = 1.0f
-                        withContext(Dispatchers.Main) {
-                            applyOutputVolume()
-                        }
+                        applyOutputVolume()
+                        outcome = FadeOutcome.ABORT_REWATCH
                     }
-                    return@launch
+                    !player.hasNextMediaItem() -> {
+                        // Last track: let it end at full volume
+                        // instead of fading into silence.
+                        fadeFactor = 1.0f
+                        applyOutputVolume()
+                    }
+                    else -> {
+                        val nextId = player
+                            .getMediaItemAt(player.nextMediaItemIndex)
+                            .mediaId
+                        pendingFadeInForId = nextId
+                        fadeFactor = 0.0f
+                        applyOutputVolume()
+                        player.seekToNextMediaItem()
+                        player.play()
+                        transitionedTo = nextId
+                    }
+                }
+            }
+            transitionedTo?.let { startFadeIn(it) }
+        }
+        return outcome
+    }
+
+    private fun startFadeIn(videoId: String) {
+        fadeInJob?.cancel()
+        fadeInJob = serviceScope.launch {
+            val steps = 20
+            for (i in 0..steps) {
+                val stillCurrent = withContext(Dispatchers.Main) {
+                    if (player.currentMediaItem?.mediaId == videoId) {
+                        fadeFactor = i.toFloat() / steps
+                        applyOutputVolume()
+                        true
+                    } else {
+                        false
+                    }
+                }
+                // Skipped away mid-fade-in: the new track's watch
+                // owns the volume now.
+                if (!stillCurrent) return@launch
+                kotlinx.coroutines.delay(100)
+            }
+            withContext(Dispatchers.Main) {
+                if (player.currentMediaItem?.mediaId == videoId) {
+                    fadeFactor = 1.0f
+                    applyOutputVolume()
                 }
             }
         }
