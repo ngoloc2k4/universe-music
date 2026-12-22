@@ -13,6 +13,14 @@ import vn.lobie.universemusic.ui.screens.home.HomeShelf
  * Real YouTube Music home feed (FEmusic_home), SimpMusic-style:
  * parse musicCarouselShelfRenderer shelves with their songs instead
  * of inventing homepage content from search queries.
+ *
+ * Only items that are actual songs/videos become [Song]s. Album,
+ * playlist and artist cards also appear on the home feed; their
+ * play button carries a watch endpoint for the first track, so
+ * scraping any videoId in the renderer would turn an album card
+ * into a "song" with the album title and wrong metadata. The
+ * item's own navigation endpoint decides: watch = song,
+ * browse = album/playlist/artist card, skipped here.
  */
 object HomeFeed {
     fun parse(body: String): List<HomeShelf> {
@@ -41,7 +49,7 @@ object HomeFeed {
                 )
             }
         }
-        return shelves.distinctBy { it.title }
+        return shelves.distinctBy { it.title.lowercase() }
     }
 
     private fun parseItem(element: JsonElement): Song? {
@@ -49,33 +57,80 @@ object HomeFeed {
         val renderer = (obj["musicTwoRowItemRenderer"] as? JsonObject)
             ?: (obj["musicResponsiveListItemRenderer"] as? JsonObject)
             ?: return null
-        val videoId = findVideoId(renderer) ?: return null
+        val videoId = songVideoId(renderer) ?: return null
+
+        // Two-row items carry title/subtitle directly. Responsive
+        // list items carry flex columns: [0] is the title,
+        // [1] is "artist • album • duration". Reading every text
+        // run in flexColumns would glue all of that into the title.
+        val flex = renderer["flexColumns"] as? JsonArray
         val title = textOf(renderer["title"])
-            .ifBlank { textOf(renderer["flexColumns"]) }
+            .ifBlank { flexColumnText(flex, 0) }
         if (title.isBlank()) return null
         val subtitle = textOf(renderer["subtitle"])
+            .ifBlank { flexColumnText(flex, 1) }
+        val (artists, duration) = parseSubtitle(subtitle)
         val thumb = findThumbnail(renderer)
             ?: "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
         return Song(
             youtubeId = videoId,
             title = title,
-            artists = subtitle.ifBlank { "YouTube Music" },
-            duration = "",
+            artists = artists.ifBlank { "YouTube Music" },
+            duration = duration,
             thumbnailHref = thumb
         )
     }
 
-    private fun findVideoId(element: JsonElement): String? {
-        var found: String? = null
-        walk(element) { obj ->
-            if (found == null) {
-                val watch = obj["watchEndpoint"] as? JsonObject
-                found = watch?.get("videoId")?.jsonPrimitive?.contentOrNull
-                    ?: obj["videoId"]?.jsonPrimitive?.contentOrNull
-                        ?.takeIf { it.length == 11 }
-            }
+    /**
+     * The videoId only when this item itself is a song/video:
+     * its navigation endpoint is a watch endpoint, or it carries
+     * playlistItemData (responsive items inside a playlist).
+     * Browse-endpoint cards (album/playlist/artist) return null
+     * even though their play overlay knows a first-track videoId.
+     */
+    private fun songVideoId(renderer: JsonObject): String? {
+        val nav = renderer["navigationEndpoint"] as? JsonObject
+        if (nav != null) {
+            val watch = nav["watchEndpoint"] as? JsonObject
+                ?: return null
+            return watch["videoId"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.isNotBlank() }
         }
-        return found
+        val itemData = renderer["playlistItemData"] as? JsonObject
+        return itemData?.get("videoId")?.jsonPrimitive?.contentOrNull
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun flexColumnText(flex: JsonArray?, index: Int): String {
+        val column = flex?.getOrNull(index) as? JsonObject ?: return ""
+        val renderer = column["musicResponsiveListItemFlexColumnRenderer"]
+            as? JsonObject ?: return ""
+        return textOf(renderer["text"])
+    }
+
+    /**
+     * Subtitles look like "Song • Artist • Album • 3:45",
+     * "Artist • 1.2M views" or "Artist • Album • 3:45".
+     * Returns the artist segment and the duration segment.
+     */
+    private fun parseSubtitle(subtitle: String): Pair<String, String> {
+        val parts = subtitle.split("•", "·")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return "" to ""
+        val duration = parts.lastOrNull()
+            ?.takeIf { it.matches(Regex("""\d+(:\d{2})+""")) }
+            .orEmpty()
+        val typeWords = setOf(
+            "song", "video", "album", "playlist", "single", "ep",
+            "bài hát"
+        )
+        val artistParts = parts
+            .dropWhile { it.lowercase() in typeWords }
+            .filter { it != duration }
+        // First remaining segment is the artist; the rest is
+        // album/views noise that does not belong in artists.
+        return (artistParts.firstOrNull().orEmpty()) to duration
     }
 
     private fun findThumbnail(element: JsonElement): String? {
@@ -105,11 +160,7 @@ object HomeFeed {
                 return it.trim()
             }
         }
-        val parts = mutableListOf<String>()
-        walk(element) { o ->
-            o["text"]?.jsonPrimitive?.contentOrNull?.let { parts.add(it) }
-        }
-        return parts.joinToString("").trim()
+        return ""
     }
 
     private fun walk(element: JsonElement, visit: (JsonObject) -> Unit) {

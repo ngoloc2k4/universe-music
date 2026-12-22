@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.sync.Semaphore
@@ -134,39 +135,6 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             // instantly; only missing ones are fetched again, so a
             // flaky first load does not leave gaps all session.
             if (force) synchronized(cachedShelves) { cachedShelves.clear() }
-            // Real YouTube Music home feed first (SimpMusic-style),
-            // plus a listen-again shelf from play history.
-            val feedShelves = runCatching {
-                val settings = datastoreRepository.getSettings()
-                val body = vn.lobie.universemusic.core.youtube
-                    .YoutubeApiClient.browse("FEmusic_home", settings)
-                vn.lobie.universemusic.core.youtube.HomeFeed.parse(body)
-            }.getOrDefault(emptyList())
-            val history = runCatching {
-                datastoreRepository.playHistory.first()
-            }.getOrDefault(emptyList())
-            val historyShelf = if (history.isNotEmpty()) {
-                listOf(
-                    HomeShelf(
-                        "Nghe lại",
-                        history.take(40).map { row ->
-                            vn.lobie.universemusic.models.Song(
-                                youtubeId = row.getOrElse(0) { "" },
-                                title = row.getOrElse(1) { "" },
-                                artists = row.getOrElse(2) { "" },
-                                thumbnailHref = row.getOrElse(3) { "" }
-                            )
-                        }.filter { it.youtubeId.isNotBlank() }
-                    )
-                )
-            } else {
-                emptyList()
-            }
-            if (feedShelves.isNotEmpty() || historyShelf.isNotEmpty()) {
-                _uiState.update { state ->
-                    state.copy(shelves = historyShelf + feedShelves)
-                }
-            }
             val cached = synchronized(cachedShelves) { cachedShelves.toMap() }
             // Rotate content every load/refresh so Home is not the
             // same deterministic list every time (SimpMusic-style
@@ -174,16 +142,95 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             val seed = System.currentTimeMillis() / 1000 +
                 java.util.Calendar.getInstance()
                     .get(java.util.Calendar.DAY_OF_YEAR) * 100000L
-            if (cached.isNotEmpty()) {
-                _uiState.update {
-                    it.copy(
-                        shelves = cached.entries.sortedBy { e -> e.key }
-                            .map { e -> e.value },
-                        shelvesLoading = cached.size < queries.size
-                    )
+            // Prefix shelves (listen again + real YouTube Music
+            // feed) and topic shelves publish through one merge
+            // point. Publishing topic shelves alone while they
+            // load used to make the prefix shelves vanish after
+            // first appearing, and a full topic cache dropped
+            // them for the whole session.
+            var prefixShelves: List<HomeShelf> = emptyList()
+            var topicShelves: List<HomeShelf> =
+                cached.entries.sortedBy { it.key }.map { it.value }
+            var topicDone = cached.size >= queries.size
+            val publishLock = Any()
+            fun publish() {
+                synchronized(publishLock) {
+                    val merged = (prefixShelves + topicShelves)
+                        .filter { it.songs.isNotEmpty() }
+                        .distinctBy { it.title.lowercase() }
+                    _uiState.update {
+                        it.copy(
+                            shelves = merged,
+                            shelvesLoading = !topicDone
+                        )
+                    }
                 }
-                if (cached.size >= queries.size) return@launch
             }
+            if (topicShelves.isNotEmpty()) publish()
+            // Listen again from play history: local and fast, so
+            // it shows before any network shelf.
+            val history = runCatching {
+                datastoreRepository.playHistory.first()
+            }.getOrDefault(emptyList())
+            val historySongs = history.map { row ->
+                val id = row.getOrElse(0) { "" }
+                vn.lobie.universemusic.models.Song(
+                    youtubeId = id,
+                    title = row.getOrElse(1) { "" },
+                    artists = row.getOrElse(2) { "" },
+                    thumbnailHref = row.getOrElse(3) { "" }.ifBlank {
+                        "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+                    }
+                )
+            }.filter {
+                it.youtubeId.isNotBlank() && it.title.isNotBlank()
+            }.distinctBy { it.youtubeId }.take(40)
+            val historyShelf = if (historySongs.isNotEmpty()) {
+                listOf(HomeShelf("Nghe lại", historySongs))
+            } else {
+                emptyList()
+            }
+            prefixShelves = historyShelf
+            if (historyShelf.isNotEmpty()) publish()
+            // Real YouTube Music home feed (SimpMusic-style),
+            // fetched in parallel with the topic shelves instead
+            // of blocking them, cached for a few minutes so
+            // revisiting Home does not refetch it every time,
+            // and timed out so a hung request cannot stall Home.
+            viewModelScope.launch {
+                val nowMs = System.currentTimeMillis()
+                val cachedFeed = synchronized(feedCacheLock) {
+                    cachedFeedShelves.takeIf {
+                        !force && it.isNotEmpty() &&
+                            nowMs - cachedFeedAtMs < FEED_CACHE_MS
+                    }
+                }
+                val feedShelves = cachedFeed ?: run {
+                    val fetched = runCatching {
+                        withTimeoutOrNull(8_000) {
+                            val settings =
+                                datastoreRepository.getSettings()
+                            val body = vn.lobie.universemusic
+                                .core.youtube.YoutubeApiClient
+                                .browse("FEmusic_home", settings)
+                            vn.lobie.universemusic.core.youtube
+                                .HomeFeed.parse(body)
+                        }
+                    }.getOrNull().orEmpty()
+                    if (fetched.isNotEmpty()) {
+                        synchronized(feedCacheLock) {
+                            cachedFeedShelves = fetched
+                            cachedFeedAtMs = System.currentTimeMillis()
+                        }
+                    }
+                    fetched
+                }
+                if (feedShelves.isNotEmpty()) {
+                    prefixShelves = historyShelf + feedShelves
+                    publish()
+                }
+            }
+            if (topicDone) return@launch
             val dataSource = SongDataSource()
             // Load up to 4 shelves in parallel; each shelf appears
             // as soon as it finishes, kept in query order.
@@ -237,24 +284,25 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 .shuffled(kotlin.random.Random(seed + index))
                                 .take(40)
                         if (songs.isNotEmpty()) {
-                            synchronized(done) { done[index] = HomeShelf(title, songs) }
+                            synchronized(done) {
+                                done[index] = HomeShelf(title, songs)
+                                topicShelves = done.entries
+                                    .sortedBy { it.key }
+                                    .map { it.value }
+                            }
                             synchronized(cachedShelves) {
                                 cachedShelves[index] = HomeShelf(title, songs)
                             }
-                            val ordered = synchronized(done) {
-                                done.entries.sortedBy { it.key }.map { it.value }
-                            }
-                            _uiState.update { it.copy(shelves = ordered) }
+                            publish()
                         }
                     }
                 }
             }.awaitAll()
-            val shelves = synchronized(done) {
+            topicShelves = synchronized(done) {
                 done.entries.sortedBy { it.key }.map { it.value }
             }
-            _uiState.update {
-                it.copy(shelves = historyShelf + feedShelves + shelves, shelvesLoading = false)
-            }
+            topicDone = true
+            publish()
         }
     }
 
@@ -531,6 +579,11 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
 
     companion object {
         private val cachedShelves = mutableMapOf<Int, HomeShelf>()
+
+        private val feedCacheLock = Any()
+        private var cachedFeedShelves: List<HomeShelf> = emptyList()
+        private var cachedFeedAtMs = 0L
+        private const val FEED_CACHE_MS = 10 * 60_000L
 
         @Volatile
         private var lastShelfRefreshMs = 0L
