@@ -45,7 +45,10 @@ object SearchMerger {
         Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
             .replace(Regex("\\p{Mn}+"), "")
             .replace('đ', 'd')
-            .replace(Regex("[^a-z0-9 ]"), " ")
+            // Keep Unicode letters: [^a-z0-9] erased Korean/Chinese/
+            // Japanese queries and titles entirely, so relevance
+            // scoring silently did nothing for them.
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
             .replace(Regex(" +"), " ")
             .trim()
 }
