@@ -195,10 +195,11 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 // whole shelf.
                                 seconds == 0 || seconds in 60..600
                             }
-                            .distinctBy {
-                                    it.title.lowercase()
-                                        .replace(Regex("[^a-z0-9]"), "")
-                                        .take(24)
+                            .distinctBy { it.youtubeId }
+                                .distinctBy {
+                                    val key = it.title.lowercase()
+                                        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+                                    key.ifBlank { it.youtubeId }
                                 }
                                 .shuffled(kotlin.random.Random(seed + index))
                                 .take(40)

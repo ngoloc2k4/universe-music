@@ -418,6 +418,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun startCrossfadeWatch(videoId: String) {
         crossfadeJob?.cancel()
+        fadeInJob?.cancel()
         // A new track always starts from the true base volume.
         fadeFactor = 1.0f
         applyOutputVolume()
