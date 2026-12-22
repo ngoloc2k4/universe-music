@@ -134,6 +134,39 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             // instantly; only missing ones are fetched again, so a
             // flaky first load does not leave gaps all session.
             if (force) synchronized(cachedShelves) { cachedShelves.clear() }
+            // Real YouTube Music home feed first (SimpMusic-style),
+            // plus a listen-again shelf from play history.
+            val feedShelves = runCatching {
+                val settings = datastoreRepository.getSettings()
+                val body = vn.lobie.universemusic.core.youtube
+                    .YoutubeApiClient.browse("FEmusic_home", settings)
+                vn.lobie.universemusic.core.youtube.HomeFeed.parse(body)
+            }.getOrDefault(emptyList())
+            val history = runCatching {
+                datastoreRepository.playHistory.first()
+            }.getOrDefault(emptyList())
+            val historyShelf = if (history.isNotEmpty()) {
+                listOf(
+                    HomeShelf(
+                        "Nghe lại",
+                        history.take(40).map { row ->
+                            vn.lobie.universemusic.models.Song(
+                                youtubeId = row.getOrElse(0) { "" },
+                                title = row.getOrElse(1) { "" },
+                                artists = row.getOrElse(2) { "" },
+                                thumbnailHref = row.getOrElse(3) { "" }
+                            )
+                        }.filter { it.youtubeId.isNotBlank() }
+                    )
+                )
+            } else {
+                emptyList()
+            }
+            if (feedShelves.isNotEmpty() || historyShelf.isNotEmpty()) {
+                _uiState.update { state ->
+                    state.copy(shelves = historyShelf + feedShelves)
+                }
+            }
             val cached = synchronized(cachedShelves) { cachedShelves.toMap() }
             // Rotate content every load/refresh so Home is not the
             // same deterministic list every time (SimpMusic-style
@@ -220,7 +253,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 done.entries.sortedBy { it.key }.map { it.value }
             }
             _uiState.update {
-                it.copy(shelves = shelves, shelvesLoading = false)
+                it.copy(shelves = historyShelf + feedShelves + shelves, shelvesLoading = false)
             }
         }
     }
