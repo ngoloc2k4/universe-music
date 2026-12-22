@@ -373,6 +373,9 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        sponsorJob?.cancel()
+        crossfadeJob?.cancel()
+        fadeInJob?.cancel()
         PlayerManager.unregisterPlaybackService()
         try {
             loudnessEnhancer?.release()
@@ -430,6 +433,8 @@ class PlaybackService : MediaLibraryService() {
         val durationMs: Long,
         val positionMs: Long,
         val isPlaying: Boolean,
+        val playWhenReady: Boolean,
+        val playbackState: Int,
         val hasNext: Boolean,
     )
 
@@ -440,6 +445,8 @@ class PlaybackService : MediaLibraryService() {
                 durationMs = player.duration,
                 positionMs = player.currentPosition,
                 isPlaying = player.isPlaying,
+                playWhenReady = player.playWhenReady,
+                playbackState = player.playbackState,
                 hasNext = player.hasNextMediaItem(),
             )
         }
@@ -621,23 +628,73 @@ class PlaybackService : MediaLibraryService() {
             val segments = Regex(
                 """"segment"\s*:\s*\[\s*([0-9.]+)\s*,\s*([0-9.]+)\s*]"""
             ).findAll(body).map {
-                it.groupValues[1].toDouble() to it.groupValues[2].toDouble()
+                SponsorBlockLogic.Segment(
+                    startMs = (it.groupValues[1].toDouble() * 1000)
+                        .toLong(),
+                    endMs = (it.groupValues[2].toDouble() * 1000)
+                        .toLong(),
+                )
             }.toList()
-            if (segments.isEmpty()) return@launch
-            LogHelper.printd("SponsorBlock: ${segments.size} segments")
+            val tracker = SponsorBlockLogic.Tracker(segments)
+            if (tracker.segments.isEmpty()) return@launch
+            LogHelper.printd(
+                "SponsorBlock: ${tracker.segments.size} segments"
+            )
+            // Decisions (pause, deliberate seek into a segment,
+            // queue end, source toggled off mid-track) live in
+            // SponsorBlockLogic; this loop only polls and seeks.
+            // It ends when the track changes or playback ends or
+            // goes idle, instead of polling for the rest of the
+            // service's life.
             while (true) {
-                kotlinx.coroutines.delay(1000)
-                val posSec = withContext(Dispatchers.Main) {
-                    player.currentPosition / 1000.0
-                }
-                val hit = segments.firstOrNull {
-                    posSec >= it.first && posSec < it.second - 0.5
-                } ?: continue
-                withContext(Dispatchers.Main) {
-                    if (player.currentMediaItem?.mediaId == videoId) {
-                        player.seekTo((hit.second * 1000).toLong())
+                val snap = playerSnapshot()
+                val decision = tracker.decide(
+                    expectedId = videoId,
+                    currentId = snap.mediaId,
+                    endedOrIdle =
+                        snap.playbackState == Player.STATE_ENDED ||
+                            snap.playbackState == Player.STATE_IDLE,
+                    isPlaying = snap.isPlaying,
+                    playWhenReady = snap.playWhenReady,
+                    enabled = vn.lobie.universemusic.core
+                        .SourcePrefs.sourceSponsorBlock,
+                    positionMs = snap.positionMs,
+                )
+                when (decision.action) {
+                    SponsorBlockLogic.Action.STOP -> return@launch
+                    SponsorBlockLogic.Action.SKIP -> {
+                        val seekToMs = decision.seekToMs
+                        if (seekToMs != null) {
+                            withContext(Dispatchers.Main) {
+                                // Re-check on the main thread,
+                                // atomic against a manual skip,
+                                // pause or seek from the UI.
+                                val positionMs =
+                                    player.currentPosition
+                                when {
+                                    player.currentMediaItem
+                                        ?.mediaId != videoId -> Unit
+                                    !player.isPlaying ->
+                                        tracker.onSkipNotApplied()
+                                    positionMs >= snap.positionMs -
+                                        SponsorBlockLogic
+                                            .SEEK_BACK_TOLERANCE_MS &&
+                                        positionMs < seekToMs -
+                                        SponsorBlockLogic
+                                            .END_MARGIN_MS ->
+                                        player.seekTo(seekToMs)
+                                    // User seeked meanwhile: leave
+                                    // it to the next poll, which
+                                    // treats landing inside the
+                                    // segment as deliberate.
+                                    else -> Unit
+                                }
+                            }
+                        }
                     }
+                    SponsorBlockLogic.Action.WAIT -> Unit
                 }
+                kotlinx.coroutines.delay(decision.delayMs)
             }
         }
     }
