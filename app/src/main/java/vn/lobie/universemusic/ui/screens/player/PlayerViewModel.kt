@@ -24,6 +24,8 @@ import vn.lobie.universemusic.core.youtube.YoutubeApiClient
 import vn.lobie.universemusic.data.repositories.DatastoreRepository
 import vn.lobie.universemusic.data.repositories.LyricsRepository
 import vn.lobie.universemusic.models.Song
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,7 @@ class PlayerViewModel(application: Application) :
 
     private val datastoreRepository = DatastoreRepository(application)
     private val lyricsRepository = LyricsRepository()
+    private var lyricsJob: Job? = null
 
     private var lastUuid: String? = null
 
@@ -414,10 +417,17 @@ class PlayerViewModel(application: Application) :
 
     private fun getLyrics() {
         val song = PlayerManager.getCurrentSong() ?: return
-        viewModelScope.launch {
+        // A slow lookup for the previous track must never land on
+        // the track that replaced it.
+        lyricsJob?.cancel()
+        lyricsJob = viewModelScope.launch {
             try {
                 val lyrics = lyricsRepository.getLyrics(song)
-                _uiState.update { it.copy(lyrics = LyricsState.Loaded(lyrics)) }
+                if (PlayerManager.getCurrentSong()?.uid == song.uid) {
+                    _uiState.update { it.copy(lyrics = LyricsState.Loaded(lyrics)) }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 printe(e.message.toString())
             }
