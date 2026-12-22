@@ -195,7 +195,13 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 // whole shelf.
                                 seconds == 0 || seconds in 60..600
                             }
-                            .shuffled(kotlin.random.Random(seed + index)).take(40)
+                            .distinctBy {
+                                    it.title.lowercase()
+                                        .replace(Regex("[^a-z0-9]"), "")
+                                        .take(24)
+                                }
+                                .shuffled(kotlin.random.Random(seed + index))
+                                .take(40)
                         if (songs.isNotEmpty()) {
                             synchronized(done) { done[index] = HomeShelf(title, songs) }
                             synchronized(cachedShelves) {

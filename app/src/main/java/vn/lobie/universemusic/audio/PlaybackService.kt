@@ -330,8 +330,9 @@ class PlaybackService : MediaLibraryService() {
         // loud/quiet tracks toward the same target.
         val dbFactor = Math.pow(10.0, volumeDb / 20.0).toFloat()
         if (currentVolumePercent <= Constants.Player.Volume.BOOST_THRESHOLD) {
-            player.volume = (currentVolumePercent / 100f * dbFactor)
+            baseVolume = (currentVolumePercent / 100f * dbFactor)
                 .coerceIn(0f, 1f)
+            applyOutputVolume()
             try {
                 loudnessEnhancer?.setTargetGain(
                     if (normalizeAudio) volumeDb * 100 else 0
@@ -344,7 +345,8 @@ class PlaybackService : MediaLibraryService() {
                 )
             }
         } else {
-            player.volume = 1.0f
+            baseVolume = 1.0f
+            applyOutputVolume()
             val boostPercent = currentVolumePercent - Constants.Player.Volume.BOOST_THRESHOLD
             val gainMb = boostPercent * 10
             try {
@@ -394,6 +396,16 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
+    // Single owner of output volume: balancing/fixed-dB sets the
+    // base, crossfade only multiplies a fade factor on top.
+    @Volatile private var baseVolume = 1.0f
+    @Volatile private var fadeFactor = 1.0f
+    private fun applyOutputVolume() {
+        if (::player.isInitialized) {
+            player.volume = (baseVolume * fadeFactor).coerceIn(0f, 1f)
+        }
+    }
+
     private var sponsorJob: kotlinx.coroutines.Job? = null
     private var crossfadeJob: kotlinx.coroutines.Job? = null
 
@@ -402,13 +414,16 @@ class PlaybackService : MediaLibraryService() {
      * configured seconds (5-10s) fade the current track down and
      * move to the next track early so playback is seamless.
      */
+    private var fadeInJob: kotlinx.coroutines.Job? = null
+
     private fun startCrossfadeWatch(videoId: String) {
         crossfadeJob?.cancel()
+        // A new track always starts from the true base volume.
+        fadeFactor = 1.0f
+        applyOutputVolume()
         crossfadeJob = serviceScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(250)
-                // Read the setting every tick so enabling crossfade
-                // mid-track applies to the current track ending.
                 val seconds =
                     vn.lobie.universemusic.core.SourcePrefs.crossfadeSeconds
                 if (seconds !in 5..10) continue
@@ -417,8 +432,7 @@ class PlaybackService : MediaLibraryService() {
                         player.currentMediaItem?.mediaId,
                         player.duration,
                         player.currentPosition,
-                        player.isPlaying,
-                        player.volume
+                        player.isPlaying
                     )
                 }
                 if (state[0] != videoId) return@launch
@@ -427,48 +441,52 @@ class PlaybackService : MediaLibraryService() {
                 if (duration <= 0) continue
                 val remaining = duration - (state[2] as Long)
                 if (remaining in 1..(seconds * 1000L)) {
-                    // Fade relative to the user's base volume
-                    // (app volume + fixed dB), never to full.
-                    val baseVolume = (state[4] as Float).coerceIn(0f, 1f)
+                    val fadeMs = remaining.coerceAtMost(seconds * 1000L)
                     val steps = 20
                     for (i in steps downTo 0) {
                         val playing = withContext(Dispatchers.Main) {
-                            player.volume = baseVolume * i / steps
+                            fadeFactor = i.toFloat() / steps
+                            applyOutputVolume()
                             player.isPlaying
                         }
                         if (!playing) {
+                            fadeFactor = 1.0f
                             withContext(Dispatchers.Main) {
-                                player.volume = baseVolume
+                                applyOutputVolume()
                             }
                             return@launch
                         }
                         kotlinx.coroutines.delay(
-                            (seconds * 1000L / steps).coerceAtLeast(50)
+                            (fadeMs / steps).coerceAtLeast(30)
                         )
                     }
                     withContext(Dispatchers.Main) {
                         if (player.hasNextMediaItem() && player.isPlaying) {
-                            player.volume = 0f
                             player.seekToNextMediaItem()
                             player.play()
                         }
                     }
-                    // Fade the next track in to the same base volume.
-                    for (i in 0..steps) {
-                        withContext(Dispatchers.Main) {
-                            player.volume = baseVolume * i / steps
+                    // Fade-in runs in its own job so the track
+                    // transition cannot cancel it mid-fade.
+                    fadeInJob?.cancel()
+                    fadeInJob = serviceScope.launch {
+                        for (i in 0..steps) {
+                            fadeFactor = i.toFloat() / steps
+                            withContext(Dispatchers.Main) {
+                                applyOutputVolume()
+                            }
+                            kotlinx.coroutines.delay(100)
                         }
-                        kotlinx.coroutines.delay(100)
-                    }
-                    withContext(Dispatchers.Main) {
-                        player.volume = baseVolume
+                        fadeFactor = 1.0f
+                        withContext(Dispatchers.Main) {
+                            applyOutputVolume()
+                        }
                     }
                     return@launch
                 }
             }
         }
     }
-
 
     /** SponsorBlock: fetch segments, seek past sponsor/intro parts. */
     private fun startSponsorBlockSkip(videoId: String) {
