@@ -35,6 +35,12 @@ object DiagnosticLogTunnel {
     @Volatile
     private var running = false
 
+    // Bumped on every start/stop so threads from a previous
+    // start cannot come back to life when running flips true
+    // again after a quick off/on toggle.
+    @Volatile
+    private var generation = 0
+
     @Volatile
     private var sockets: List<Socket> = emptyList()
 
@@ -48,16 +54,18 @@ object DiagnosticLogTunnel {
     fun start(token: String) {
         if (running) return
         running = true
+        val gen = ++generation
+        fun alive() = running && generation == gen
         thread(name = "diagnostic-log-tunnel", isDaemon = true) {
             var backoffMs = 2_000L
-            while (running) {
+            while (alive()) {
                 try {
                     try {
                         val tunnel = requestTunnel()
                         _publicUrl.value = "${tunnel.url}/$token/"
-                        LogHelper.printd("Diagnostic log tunnel: ${_publicUrl.value}")
+                        LogHelper.printd("Diagnostic log tunnel up: ${tunnel.url}")
                         backoffMs = 2_000L
-                        runTunnel(tunnel)
+                        runTunnel(tunnel, gen)
                     } catch (e: Exception) {
                         // localtunnel down (503 seen 19/12): fall
                         // back to bore.pub, free TCP tunnel, no
@@ -66,19 +74,19 @@ object DiagnosticLogTunnel {
                             "localtunnel failed, trying bore.pub",
                             exception = e
                         )
-                        runBoreTunnel(token)
+                        runBoreTunnel(token, gen)
                         backoffMs = 2_000L
                     }
                 } catch (e: Exception) {
-                    if (running) {
+                    if (alive()) {
                         LogHelper.printe(
                             "Diagnostic log tunnel failed, retrying",
                             exception = e
                         )
                     }
                 }
-                _publicUrl.value = null
-                if (running) {
+                if (generation == gen) _publicUrl.value = null
+                if (alive()) {
                     Thread.sleep(backoffMs)
                     backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
                 }
@@ -89,6 +97,7 @@ object DiagnosticLogTunnel {
     @Synchronized
     fun stop() {
         running = false
+        generation++
         sockets.forEach { runCatching { it.close() } }
         sockets = emptyList()
         _publicUrl.value = null
@@ -104,19 +113,27 @@ object DiagnosticLogTunnel {
         }
     }
 
-    private fun runTunnel(tunnel: LocalTunnelResponse) {
+    private fun runTunnel(tunnel: LocalTunnelResponse, gen: Int) {
         val workers = (1..tunnel.max_conn_count.coerceIn(1, 4)).map {
             thread(isDaemon = true) {
                 // localtunnel sockets carry one connection each;
                 // replace the socket after every request.
-                while (running) {
-                    val remote = Socket("localtunnel.me", tunnel.port)
-                    sockets = sockets + remote
+                while (running && generation == gen) {
                     try {
-                        pipeConnection(remote)
-                    } finally {
-                        sockets = sockets - remote
-                        runCatching { remote.close() }
+                        val remote = Socket("localtunnel.me", tunnel.port)
+                        sockets = sockets + remote
+                        try {
+                            pipeConnection(remote)
+                        } finally {
+                            sockets = sockets - remote
+                            runCatching { remote.close() }
+                        }
+                    } catch (_: Exception) {
+                        // One dead worker socket must not shrink
+                        // the pool for the rest of the session.
+                        if (running && generation == gen) {
+                            runCatching { Thread.sleep(1_000) }
+                        }
                     }
                 }
             }
@@ -126,31 +143,48 @@ object DiagnosticLogTunnel {
     }
 
     private fun pipeConnection(remote: Socket) {
-        val requestBuffer = ByteArray(16 * 1024)
-        val remoteIn = remote.getInputStream()
-        val remoteOut = remote.getOutputStream()
-        val first = remoteIn.read(requestBuffer)
-        if (first < 0) return
+        // Pipe both directions until either side ends. Forwarding
+        // only the first TCP chunk breaks whenever the visitor's
+        // request arrives in more than one segment: the log
+        // server then waits for the rest of the headers until
+        // the pipe times out and the visitor gets an empty reply.
         Socket("127.0.0.1", DiagnosticLogServer.PORT).use { local ->
-            val localOut = local.getOutputStream()
-            localOut.write(requestBuffer, 0, first)
-            localOut.flush()
-            val upstream = thread(isDaemon = true) {
-                val responseBuffer = ByteArray(16 * 1024)
+            val toLocal = thread(isDaemon = true) {
                 try {
-                    val localIn = local.getInputStream()
+                    val remoteIn = remote.getInputStream()
+                    val localOut = local.getOutputStream()
+                    val buffer = ByteArray(16 * 1024)
                     while (true) {
-                        val read = localIn.read(responseBuffer)
+                        val read = remoteIn.read(buffer)
                         if (read < 0) break
-                        remoteOut.write(responseBuffer, 0, read)
-                        remoteOut.flush()
+                        localOut.write(buffer, 0, read)
+                        localOut.flush()
                     }
                 } catch (_: Exception) {
+                } finally {
+                    // Visitor done sending (or gone): let the log
+                    // server finish reading and answer.
+                    runCatching { local.shutdownOutput() }
                 }
             }
-            // The log server closes after each response
-            // (Connection: close), which ends upstream.
-            upstream.join(30_000)
+            try {
+                val localIn = local.getInputStream()
+                val remoteOut = remote.getOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val read = localIn.read(buffer)
+                    if (read < 0) break
+                    remoteOut.write(buffer, 0, read)
+                    remoteOut.flush()
+                }
+            } catch (_: Exception) {
+            } finally {
+                // Response done (server sends Connection: close):
+                // closing the remote socket ends the visitor's
+                // request and unblocks the toLocal thread.
+                runCatching { remote.close() }
+                toLocal.join(5_000)
+            }
         }
     }
 
@@ -158,7 +192,7 @@ object DiagnosticLogTunnel {
     // bore.pub:7835. {"Hello":0} -> {"Hello":<port>}; each
     // {"Connection":"<uuid>"} is accepted on a fresh socket with
     // {"Accept":"<uuid>"} and then piped to the local log server.
-    private fun runBoreTunnel(token: String) {
+    private fun runBoreTunnel(token: String, gen: Int) {
         Socket("bore.pub", 7835).use { control ->
             sockets = sockets + control
             val input = control.getInputStream()
@@ -183,8 +217,8 @@ object DiagnosticLogTunnel {
                 ?.groupValues?.get(1)?.toIntOrNull()
                 ?: error("bore unexpected: $hello")
             _publicUrl.value = "http://bore.pub:$port/$token/"
-            LogHelper.printd("Diagnostic log tunnel (bore): ${_publicUrl.value}")
-            while (running) {
+            LogHelper.printd("Diagnostic log tunnel up (bore): bore.pub:$port")
+            while (running && generation == gen) {
                 val frame = readFrame() ?: break
                 val uuid = Regex("\"Connection\":\"([^\"]+)\"")
                     .find(frame)?.groupValues?.get(1) ?: continue
