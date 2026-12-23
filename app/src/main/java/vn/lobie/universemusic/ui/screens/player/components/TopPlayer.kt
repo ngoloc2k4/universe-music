@@ -77,7 +77,12 @@ fun TopPlayer(
         var seekIndicator by androidx.compose.runtime.remember {
             androidx.compose.runtime.mutableIntStateOf(0)
         }
-        androidx.compose.runtime.LaunchedEffect(seekIndicator) {
+        // Nonce so a repeat double-tap in the same direction restarts the
+        // hide timer instead of inheriting the first tap's deadline.
+        var seekIndicatorNonce by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableIntStateOf(0)
+        }
+        androidx.compose.runtime.LaunchedEffect(seekIndicatorNonce) {
             if (seekIndicator != 0) {
                 kotlinx.coroutines.delay(600)
                 seekIndicator = 0
@@ -92,6 +97,7 @@ fun TopPlayer(
                         onDoubleTap = { offset ->
                             seekIndicator =
                                 if (offset.x < size.width / 2) -10 else 10
+                            seekIndicatorNonce++
                             val controller =
                                 PlayerManager.currentController
                             if (controller != null) {
@@ -100,9 +106,15 @@ fun TopPlayer(
                                 } else {
                                     10_000L
                                 }
+                                val duration = controller.duration
+                                val target =
+                                    controller.currentPosition + delta
                                 controller.seekTo(
-                                    (controller.currentPosition + delta)
-                                        .coerceAtLeast(0L)
+                                    if (duration > 0L) {
+                                        target.coerceIn(0L, duration)
+                                    } else {
+                                        target.coerceAtLeast(0L)
+                                    }
                                 )
                             }
                         }
@@ -136,32 +148,6 @@ fun TopPlayer(
                         modifier = Modifier
                             .align(androidx.compose.ui.Alignment.BottomEnd)
                             .padding(8.dp)
-                    )
-                }
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = seekIndicator != 0,
-                    enter = androidx.compose.animation.fadeIn() +
-                        androidx.compose.animation.scaleIn(),
-                    exit = androidx.compose.animation.fadeOut(),
-                    modifier = Modifier.align(
-                        if (seekIndicator < 0) {
-                            androidx.compose.ui.Alignment.CenterStart
-                        } else {
-                            androidx.compose.ui.Alignment.CenterEnd
-                        }
-                    )
-                ) {
-                    Text(
-                        if (seekIndicator < 0) "⏪ 10s" else "10s ⏩",
-                        color = androidx.compose.ui.graphics.Color.White,
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier
-                            .background(
-                                androidx.compose.ui.graphics.Color.Black
-                                    .copy(alpha = 0.45f),
-                                RoundedCornerShape(24.dp)
-                            )
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
                 if (fullscreen) {
@@ -217,6 +203,35 @@ fun TopPlayer(
                         }
                     }
                 }
+            }
+            // Seek feedback overlays every mode (music cover, video,
+            // lyrics); it used to live in the video branch only, so the
+            // default music mode jumped 10s with nothing on screen.
+            androidx.compose.animation.AnimatedVisibility(
+                visible = seekIndicator != 0,
+                enter = androidx.compose.animation.fadeIn() +
+                    androidx.compose.animation.scaleIn(),
+                exit = androidx.compose.animation.fadeOut(),
+                modifier = Modifier.align(
+                    if (seekIndicator < 0) {
+                        androidx.compose.ui.Alignment.CenterStart
+                    } else {
+                        androidx.compose.ui.Alignment.CenterEnd
+                    }
+                )
+            ) {
+                Text(
+                    if (seekIndicator < 0) "⏪ 10s" else "10s ⏩",
+                    color = androidx.compose.ui.graphics.Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier
+                        .background(
+                            androidx.compose.ui.graphics.Color.Black
+                                .copy(alpha = 0.45f),
+                            RoundedCornerShape(24.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         }
     }
