@@ -86,6 +86,7 @@ fun SearchScreen(
 
     // Results on screen: keyboard must stay hidden until the user
     // taps the search field again.
+    var editingQuery by remember { mutableStateOf(false) }
     val hasResults =
         (uiState.screenState as? ScreenState.Success)?.results?.isNotEmpty() == true
     LaunchedEffect(hasResults) {
@@ -108,6 +109,7 @@ hideKeyboard()
                 androidx.compose.material3.OutlinedTextField(
                     value = textFieldState.text.toString(),
                     onValueChange = { value ->
+                        editingQuery = true
                         textFieldState.setTextAndPlaceCursorAtEnd(value)
                     },
                     placeholder = { Text(stringResource(R.string.search)) },
@@ -139,13 +141,14 @@ hideKeyboard()
                     keyboardActions =
                         androidx.compose.foundation.text.KeyboardActions(
                             onSearch = {
+                                editingQuery = false
                                 hideKeyboard()
                                 searchViewModel.search()
                             }
                         ),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (uiState.suggestions.isNotEmpty() && !hasResults) {
+                if (uiState.suggestions.isNotEmpty() && editingQuery) {
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -169,6 +172,7 @@ hideKeyboard()
                                             )
                                         searchViewModel
                                             .onSearchFieldChange(suggestion)
+                                        editingQuery = false
                                         hideKeyboard()
                                         searchViewModel.search()
                                     }

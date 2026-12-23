@@ -609,7 +609,6 @@ class PlaybackService : MediaLibraryService() {
     /** SponsorBlock: fetch segments, seek past sponsor/intro parts. */
     private fun startSponsorBlockSkip(videoId: String) {
         sponsorJob?.cancel()
-        if (!vn.lobie.universemusic.core.SourcePrefs.sourceSponsorBlock) return
         sponsorJob = serviceScope.launch {
             val body = runCatching {
                 val request = okhttp3.Request.Builder()
