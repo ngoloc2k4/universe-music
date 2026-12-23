@@ -11,11 +11,20 @@ import androidx.media3.common.PlaybackException
  * Order: in video mode, drop this track to audio-only once; if it
  * still fails (or video was already off), skip to the next track,
  * capped so a queue of broken items cannot skip forever; then stop.
+ *
+ * An HTTP error status (typically 403) usually means the signed
+ * stream URL expired while the track sat in the queue or paused:
+ * drop the cached formats and re-resolve a fresh URL once at the
+ * same position before giving up on the track. Plain network
+ * failures keep the existing handling — re-resolving cannot help
+ * while offline and skipping would burn through the queue.
  * Other error kinds return null and keep the existing handling.
  */
 object PlaybackRecovery {
 
-    enum class Action { FALLBACK_AUDIO_ONLY, SKIP_TRACK, STOP }
+    enum class Action {
+        FALLBACK_AUDIO_ONLY, RETRY_FRESH_STREAM, SKIP_TRACK, STOP
+    }
 
     const val MAX_CONSECUTIVE_SKIPS = 3
 
@@ -36,7 +45,19 @@ object PlaybackRecovery {
         videoMode: Boolean,
         alreadyFellBack: Boolean,
         consecutiveSkips: Int,
+        alreadyRetriedFreshStream: Boolean = false,
     ): Action? {
+        if (errorCode ==
+            PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        ) {
+            if (!alreadyRetriedFreshStream) {
+                return Action.RETRY_FRESH_STREAM
+            }
+            if (consecutiveSkips < MAX_CONSECUTIVE_SKIPS) {
+                return Action.SKIP_TRACK
+            }
+            return Action.STOP
+        }
         if (errorCode !in containerErrorCodes) return null
         if (videoMode && !alreadyFellBack) return Action.FALLBACK_AUDIO_ONLY
         if (consecutiveSkips < MAX_CONSECUTIVE_SKIPS) return Action.SKIP_TRACK

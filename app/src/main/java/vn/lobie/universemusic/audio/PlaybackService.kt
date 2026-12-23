@@ -70,6 +70,12 @@ class PlaybackService : MediaLibraryService() {
     // Container/decoder error recovery state: one audio-only
     // fallback per track, capped consecutive skips (PlaybackRecovery).
     private var audioFallbackTrackId: String? = null
+
+    // Track that already used its one fresh-stream retry after an
+    // HTTP error status (expired signed URL). Cleared when the
+    // track changes or playback reaches READY again, so a URL
+    // expiring hours later in the same track can retry anew.
+    private var freshStreamRetryTrackId: String? = null
     private var consecutiveRecoverySkips = 0
     private var currentVolumePercent: Int = Constants.Player.Volume.DEFAULT_PERCENT
 
@@ -185,6 +191,9 @@ class PlaybackService : MediaLibraryService() {
                     // A different track gets its own one-time fallback.
                     audioFallbackTrackId = null
                 }
+                if (mediaItem?.mediaId != freshStreamRetryTrackId) {
+                    freshStreamRetryTrackId = null
+                }
                 if (mediaItem != null && !mediaItem.isAvailable) {
                     skipToNextAvailableItem()
                     return
@@ -202,6 +211,10 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     consecutiveRecoverySkips = 0
+                    // The retry worked; a later expiry in this same
+                    // track (long pause, seek hours on) may retry
+                    // again instead of skipping a playable song.
+                    freshStreamRetryTrackId = null
                 }
                 if (playbackState == Player.STATE_IDLE) {
                     YoutubeStatsTracker.stopPlaybackTracking()
@@ -221,10 +234,18 @@ class PlaybackService : MediaLibraryService() {
                     alreadyFellBack = trackId != null &&
                         trackId == audioFallbackTrackId,
                     consecutiveSkips = consecutiveRecoverySkips,
+                    alreadyRetriedFreshStream = trackId != null &&
+                        trackId == freshStreamRetryTrackId,
                 )
                 when (action) {
                     PlaybackRecovery.Action.FALLBACK_AUDIO_ONLY ->
                         if (trackId == null || !fallbackToAudioOnly(trackId)) {
+                            showErrorToast(error)
+                        }
+                    PlaybackRecovery.Action.RETRY_FRESH_STREAM ->
+                        if (trackId == null ||
+                            !retryWithFreshStream(trackId)
+                        ) {
                             showErrorToast(error)
                         }
                     PlaybackRecovery.Action.SKIP_TRACK -> skipAfterError()
@@ -728,6 +749,32 @@ class PlaybackService : MediaLibraryService() {
             getString(R.string.video_fallback_audio_only),
             Toast.LENGTH_SHORT
         ).show()
+        return true
+    }
+
+    /**
+     * HTTP error status on the stream (expired signed URL, dead
+     * proxy): drop the cached formats so reopening re-resolves
+     * through the source chain, and resume at the same position.
+     * Once per failure; if the fresh URL also fails, recovery
+     * moves on to skip/stop instead of looping.
+     */
+    private fun retryWithFreshStream(trackId: String): Boolean {
+        val index = player.currentMediaItemIndex
+        val item = player.currentMediaItem ?: return false
+        if (index < 0 || index >= player.mediaItemCount) return false
+        val position = player.currentPosition.coerceAtLeast(0)
+        val wasPlaying = player.playWhenReady
+        freshStreamRetryTrackId = trackId
+        mediaSourceFactory.invalidateFormats(trackId)
+        LogHelper.printd(
+            "Stream HTTP error for $trackId, " +
+                "re-resolving fresh stream at ${position}ms"
+        )
+        player.replaceMediaItem(index, item)
+        player.seekTo(index, position)
+        player.prepare()
+        if (wasPlaying) player.play()
         return true
     }
 
