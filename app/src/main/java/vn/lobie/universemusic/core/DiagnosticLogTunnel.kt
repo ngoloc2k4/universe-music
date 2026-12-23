@@ -63,7 +63,7 @@ object DiagnosticLogTunnel {
                     try {
                         val tunnel = requestTunnel()
                         _publicUrl.value = "${tunnel.url}/$token/"
-                        LogHelper.printd("Diagnostic log tunnel up: ${tunnel.url}")
+                        LogHelper.printd("Diagnostic log tunnel up (address in Settings)")
                         backoffMs = 2_000L
                         runTunnel(tunnel, gen)
                     } catch (e: Exception) {

@@ -70,7 +70,7 @@ object DiagnosticLogServer {
             val socket = ServerSocket(PORT)
             serverSocket = socket
             _url.value = localIpAddress()?.let { "http://$it:$PORT/$token/" }
-            LogHelper.printd("Diagnostic log server: ${_url.value}")
+            LogHelper.printd("Diagnostic log server started (address in Settings)")
             DiagnosticLogTunnel.start(token)
             thread(name = "diagnostic-log-server", isDaemon = true) {
                 while (!socket.isClosed) {

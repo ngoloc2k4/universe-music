@@ -53,7 +53,10 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
      * (LiteMusic-style mood queries, country from system locale).
      * Each shelf fails independently; the page never blanks.
      */
+    private var loadGeneration = 0
+
     fun loadShelves(force: Boolean = false) {
+        val generation = ++loadGeneration
         viewModelScope.launch {
             val locale = java.util.Locale.getDefault()
             // Country from timezone when locale has none useful:
