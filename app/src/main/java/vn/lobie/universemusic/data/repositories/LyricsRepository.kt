@@ -38,7 +38,9 @@ class LyricsRepository(
             "ovh" to (prefs.lyricsOvh to { LyricsOvhProvider() }),
             "genius" to (prefs.lyricsGenius to { GeniusProvider() }),
         )
-        return prefs.sourceOrder.mapNotNull { key ->
+        val order = vn.lobie.universemusic.core.SourceOrderLogic
+            .completeOrder(prefs.sourceOrder, byKey.keys.toList())
+        return order.mapNotNull { key ->
             byKey[key]?.takeIf { it.first }?.second?.invoke()
         }
     }

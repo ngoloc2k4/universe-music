@@ -16,7 +16,7 @@ object SourcePrefs {
     @Volatile var sourcePiped = true
     @Volatile var sourceSponsorBlock = true
     @Volatile var sourceOrder: List<String> =
-        listOf("youtube_music","youtube","invidious","lrclib","better","captions","ovh","genius")
+        SourceOrderLogic.knownKeys
 
     fun update(value: UniverseSettings) {
         sourceYoutubeMusic = value.sourceYoutubeMusic
