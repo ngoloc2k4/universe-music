@@ -189,6 +189,14 @@ object PlayerManager {
     val isMixLoading: StateFlow<Boolean> = _isMixLoading.asStateFlow()
 
     private var mixContinuationToken: String? = null
+
+    // Bumped whenever the queue is replaced or Mix is turned off, so a
+    // Mix request still in flight cannot append its songs to (or
+    // replace) a queue the user has already moved on from.
+    private var mixGeneration = 0
+
+    private var lastAutoMixFailureAtMs = 0L
+
     private var appContext: Context? = null
 
     @Volatile
@@ -328,6 +336,11 @@ object PlayerManager {
             return
         }
 
+        // A fresh queue is not part of the previous Mix: without this
+        // the old continuation kept appending its songs here and the
+        // infinite-play branch never ran again.
+        disableMix()
+
         controller.setMediaItems(
             mediaItems,
             index.coerceIn(0, mediaItems.lastIndex),
@@ -355,6 +368,7 @@ object PlayerManager {
             return
         }
 
+        disableMix()
         currentController?.run {
             setMediaItems(
                 mediaItems,
@@ -369,6 +383,7 @@ object PlayerManager {
     fun playSong(song: Song) {
         val controller = currentController ?: return
 
+        disableMix()
         controller.setMediaItem(song.mediaItem)
         controller.prepare()
         controller.play()
@@ -385,6 +400,7 @@ object PlayerManager {
     }
 
     private fun disableMix() {
+        mixGeneration++
         _isMixActive.value = false
         mixContinuationToken = null
     }
@@ -402,6 +418,10 @@ object PlayerManager {
         playlistId: String? = null,
         seedSong: Song? = null,
         replaceQueue: Boolean,
+        // Automatic infinite-play appends must stay silent: a toast
+        // (and a retry) on every track change while offline or while
+        // the Mix request keeps failing is just noise.
+        silent: Boolean = false,
     ) {
         if (_isMixLoading.value) {
             return
@@ -412,12 +432,19 @@ object PlayerManager {
         }
 
         _isMixLoading.value = true
+        val generation = mixGeneration
 
         scope.launch {
             try {
                 val context = appContext ?: return@launch
                 val settings = datastore(context).getSettings()
-                check(!settings.offlineMode)
+                if (settings.offlineMode) {
+                    if (silent) {
+                        lastAutoMixFailureAtMs = System.currentTimeMillis()
+                        return@launch
+                    }
+                    check(!settings.offlineMode)
+                }
 
                 val page = songDataSource.getMix(
                     settings = settings,
@@ -427,6 +454,10 @@ object PlayerManager {
                 check(page.songs.isNotEmpty())
 
                 withContext(Dispatchers.Main.immediate) {
+                    if (generation != mixGeneration) {
+                        // Queue replaced / Mix turned off meanwhile.
+                        return@withContext
+                    }
                     val controller = currentController ?: return@withContext
 
                     val mixItems = page.songs.asSequence()
@@ -464,24 +495,34 @@ object PlayerManager {
                     }
 
                     mixContinuationToken = page.continuation
-                    _isMixActive.value = true
+                    // No continuation means nothing more will load;
+                    // staying "active" would block infinite play.
+                    _isMixActive.value = page.continuation != null
 
-                    toast(R.string.mix_started_toast, Toast.LENGTH_SHORT)
+                    if (!silent) {
+                        toast(R.string.mix_started_toast, Toast.LENGTH_SHORT)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 LogHelper.printe(e.toString())
-                withContext(Dispatchers.Main.immediate) {
-                    toast(R.string.mix_failed, Toast.LENGTH_LONG)
+                if (silent) {
+                    lastAutoMixFailureAtMs = System.currentTimeMillis()
+                } else {
+                    withContext(Dispatchers.Main.immediate) {
+                        toast(R.string.mix_failed, Toast.LENGTH_LONG)
+                    }
                 }
             } finally {
                 _isMixLoading.value = false
             }
 
             // Runs after the loading flag is released, so the first continuation can start.
-            withContext(Dispatchers.Main.immediate) {
-                maybeLoadMoreMix()
+            if (generation == mixGeneration) {
+                withContext(Dispatchers.Main.immediate) {
+                    maybeLoadMoreMix()
+                }
             }
         }
     }
@@ -504,13 +545,22 @@ object PlayerManager {
             if (remaining in 0..Constants.Player.MIX_LOAD_MORE_THRESHOLD) {
                 val videoId = _currentSongId.value
                 val context = appContext
-                if (!videoId.isNullOrBlank() && context != null) {
+                if (!videoId.isNullOrBlank() && context != null &&
+                    AutoMixGate.shouldAttempt(
+                        nowMs = System.currentTimeMillis(),
+                        lastFailureAtMs = lastAutoMixFailureAtMs,
+                    )
+                ) {
                     scope.launch {
                         val enabled = runCatching {
                             datastore(context).getSettings().infinitePlay
                         }.getOrDefault(true)
                         if (enabled) {
-                            startMix(videoId = videoId, replaceQueue = false)
+                            startMix(
+                                videoId = videoId,
+                                replaceQueue = false,
+                                silent = true,
+                            )
                         }
                     }
                 }
@@ -531,7 +581,12 @@ object PlayerManager {
         }
 
         val remaining = controller.mediaItemCount - 1 - index
-        if (remaining <= Constants.Player.MIX_LOAD_MORE_THRESHOLD) {
+        if (remaining <= Constants.Player.MIX_LOAD_MORE_THRESHOLD &&
+            AutoMixGate.shouldAttempt(
+                nowMs = System.currentTimeMillis(),
+                lastFailureAtMs = lastAutoMixFailureAtMs,
+            )
+        ) {
             loadMoreMix(continuation)
         }
     }
@@ -555,6 +610,9 @@ object PlayerManager {
                     }
 
                     mixContinuationToken = page.continuation
+                    if (page.continuation == null) {
+                        _isMixActive.value = false
+                    }
 
                     val controller = currentController ?: return@withContext
                     val existingIds = (0 until controller.mediaItemCount)
@@ -574,7 +632,9 @@ object PlayerManager {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Silent: mix keeps playing; more songs load on next transition.
+                // Silent: mix keeps playing; retry after the cooldown
+                // instead of on every track change.
+                lastAutoMixFailureAtMs = System.currentTimeMillis()
             } finally {
                 _isMixLoading.value = false
             }
@@ -840,6 +900,7 @@ object PlayerManager {
         listenerController = null
         _currentSongId.value = null
         _isMixLoading.value = false
+        mixGeneration++
         mixContinuationToken = null
         _isMixActive.value = false
         controller = null
