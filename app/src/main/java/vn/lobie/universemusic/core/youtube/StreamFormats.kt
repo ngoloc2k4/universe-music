@@ -50,6 +50,36 @@ data class StreamFormats(
             "$youtubeId-video-${rendition.height}" +
                 "-${codecFamily(rendition.mimeType)}-${rendition.bitrate}"
 
+        /** Refresh this long before a signed URL actually expires. */
+        const val EXPIRY_SAFETY_MS = 5 * 60 * 1000L
+
+        /** Lifetime assumed when the URL carries no expiry. */
+        const val DEFAULT_TTL_MS = 2 * 60 * 60 * 1000L
+
+        /**
+         * Signed YouTube stream URLs carry `expire=<epoch seconds>`
+         * and stop working (HTTP 403) after it. The formats cache
+         * used to keep them for the whole process lifetime, so a
+         * track queued or paused for hours, or replayed later in
+         * the same session, opened a dead URL and just toasted.
+         * Local files never expire; URLs without an expiry (Piped /
+         * Invidious proxies) get a conservative TTL instead.
+         */
+        fun isStreamCacheFresh(
+            audioUrl: String,
+            resolvedAtMs: Long,
+            nowMs: Long,
+        ): Boolean {
+            if (audioUrl.startsWith("/")) return true
+            val expireSeconds = Regex("[?&]expire=(\\d+)")
+                .find(audioUrl)?.groupValues?.get(1)?.toLongOrNull()
+            return if (expireSeconds != null) {
+                nowMs < expireSeconds * 1000 - EXPIRY_SAFETY_MS
+            } else {
+                nowMs - resolvedAtMs < DEFAULT_TTL_MS
+            }
+        }
+
         /**
          * "video/mp4; codecs=\"avc1.640028\"" -> "avc1",
          * "audio/webm; codecs=\"opus\"" -> "opus",

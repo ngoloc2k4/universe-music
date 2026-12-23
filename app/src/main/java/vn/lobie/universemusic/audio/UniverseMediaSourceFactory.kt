@@ -43,7 +43,23 @@ class UniverseMediaSourceFactory(
     cacheDataSourceFactory: DataSource.Factory,
 ) : MediaSource.Factory {
 
-    private val formatsCache = ConcurrentHashMap<String, StreamFormats>()
+    private class CachedFormats(
+        val formats: StreamFormats,
+        val resolvedAtMs: Long,
+    )
+
+    private val formatsCache = ConcurrentHashMap<String, CachedFormats>()
+
+    /**
+     * Drop the cached formats for one song so the next open
+     * re-resolves through the source chain. Used when playback
+     * hits an HTTP error status: the signed URL has expired or
+     * the proxy that issued it is gone, and reopening the same
+     * URL would fail identically.
+     */
+    fun invalidateFormats(youtubeId: String) {
+        formatsCache.remove(youtubeId)
+    }
 
     /**
      * Track forced to audio-only after a container/decoder error in
@@ -122,13 +138,21 @@ class UniverseMediaSourceFactory(
         if (videoId.isBlank() || (kind != "audio" && kind != "video")) {
             return dataSpec
         }
-        val formats = formatsCache[videoId] ?: runBlocking(Dispatchers.IO) {
+        val nowMs = System.currentTimeMillis()
+        val cached = formatsCache[videoId]?.takeIf {
+            StreamFormats.isStreamCacheFresh(
+                it.formats.audioUrl, it.resolvedAtMs, nowMs
+            )
+        }
+        val formats = cached?.formats ?: runBlocking(Dispatchers.IO) {
             LogHelper.printd("Resolving streams for $videoId ($kind)")
             YoutubeDataExtractor.getSongStreams(
                 application,
                 Song(youtubeId = videoId)
             )
-        }.also { formatsCache[videoId] = it }
+        }.also {
+            formatsCache[videoId] = CachedFormats(it, nowMs)
+        }
 
         // The cache key set here must name the exact encoding:
         // the child item's key only says audio/video, and sharing

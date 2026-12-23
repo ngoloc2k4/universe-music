@@ -42,6 +42,31 @@ class PlaybackRecoveryTest {
     }
 
     @Test
+    fun `http error re-resolves fresh stream once, then skips capped`() {
+        val http = PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+        assertEquals(
+            PlaybackRecovery.Action.RETRY_FRESH_STREAM,
+            PlaybackRecovery.decide(http, videoMode = false,
+                alreadyFellBack = false, consecutiveSkips = 0,
+                alreadyRetriedFreshStream = false),
+        )
+        // Fresh URL failed too: skip instead of retrying forever.
+        assertEquals(
+            PlaybackRecovery.Action.SKIP_TRACK,
+            PlaybackRecovery.decide(http, videoMode = false,
+                alreadyFellBack = false, consecutiveSkips = 0,
+                alreadyRetriedFreshStream = true),
+        )
+        assertEquals(
+            PlaybackRecovery.Action.STOP,
+            PlaybackRecovery.decide(http, videoMode = false,
+                alreadyFellBack = false,
+                consecutiveSkips = PlaybackRecovery.MAX_CONSECUTIVE_SKIPS,
+                alreadyRetriedFreshStream = true),
+        )
+    }
+
+    @Test
     fun `decoder errors recover, network errors keep old handling`() {
         assertEquals(
             PlaybackRecovery.Action.FALLBACK_AUDIO_ONLY,
