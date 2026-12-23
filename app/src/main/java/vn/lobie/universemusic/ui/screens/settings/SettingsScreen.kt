@@ -616,10 +616,12 @@ fun SettingsScreen(
                             Triple("piped", R.string.source_piped, screenState.settings.sourcePiped to PreferenceKeys.SOURCE_PIPED),
                             Triple("sponsorblock", R.string.source_sponsorblock, screenState.settings.sourceSponsorBlock to PreferenceKeys.SOURCE_SPONSORBLOCK),
                         )
-                        val order = screenState.settings.sourceOrder
-                            .split(",").map { it.trim() }
-                            .filter { key -> sourceRows.any { it.first == key } }
-                            .ifEmpty { sourceRows.map { it.first } }
+                        val order = vn.lobie.universemusic.core
+                            .SourceOrderLogic.completeOrder(
+                                screenState.settings.sourceOrder
+                                    .split(",").map { it.trim() },
+                                sourceRows.map { it.first },
+                            )
                         var checkResults by remember {
                             mutableStateOf<Map<String, String>>(emptyMap())
                         }
@@ -631,16 +633,6 @@ fun SettingsScreen(
                             onClick = {
                                 checkResults = order.associateWith { "…" }
                                 checkScope.launch {
-                                    val urls = mapOf(
-                                        "youtube_music" to "https://music.youtube.com",
-                                        "youtube" to "https://www.youtube.com",
-                                        "invidious" to "https://invidious.projectsegfau.lt",
-                                        "lrclib" to "https://lrclib.net",
-                                        "better" to "https://lyrics-api.betterlyrics.org",
-                                        "captions" to "https://www.youtube.com/api/timedtext",
-                                        "ovh" to "https://api.lyrics.ovh",
-                                        "genius" to "https://genius.com",
-                                    )
                                     checkResults = order.associateWith { key ->
                                         val started = System.currentTimeMillis()
                                         val ok = runCatching {
@@ -648,7 +640,11 @@ fun SettingsScreen(
                                                 kotlinx.coroutines.Dispatchers.IO
                                             ) {
                                                 val request = okhttp3.Request.Builder()
-                                                    .url(urls[key] ?: "")
+                                                    .url(
+                                                vn.lobie.universemusic.core
+                                                    .SourceOrderLogic
+                                                    .checkUrl(key) ?: ""
+                                            )
                                                     .header("User-Agent", "UniverseMusic")
                                                     .build()
                                                 vn.lobie.universemusic.core
