@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.async
@@ -53,11 +55,19 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
      * (LiteMusic-style mood queries, country from system locale).
      * Each shelf fails independently; the page never blanks.
      */
-    private var loadGeneration = 0
+    private val loadGate = HomeShelfLoadGate()
+    private var loadJob: Job? = null
 
     fun loadShelves(force: Boolean = false) {
-        val generation = ++loadGeneration
-        viewModelScope.launch {
+        // A newer load (e.g. pull-to-refresh during the first
+        // load) supersedes the old one: cancel it and let the
+        // gate drop anything it still tries to publish or cache.
+        // The generation counter alone was never checked, so a
+        // stale load could overwrite fresher shelves and refill
+        // the cache a forced refresh had just cleared.
+        val generation = loadGate.begin()
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val locale = java.util.Locale.getDefault()
             // Country from timezone when locale has none useful:
             // a phone in Vietnam with English UI still wants VN.
@@ -157,7 +167,9 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             var topicDone = cached.size >= queries.size
             val publishLock = Any()
             fun publish() {
+                if (!loadGate.isCurrent(generation)) return
                 synchronized(publishLock) {
+                    if (!loadGate.isCurrent(generation)) return
                     val merged = (prefixShelves + topicShelves)
                         .filter { it.songs.isNotEmpty() }
                         .distinctBy { it.title.lowercase() }
@@ -193,14 +205,14 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             } else {
                 emptyList()
             }
-            prefixShelves = historyShelf
+            synchronized(publishLock) { prefixShelves = historyShelf }
             if (historyShelf.isNotEmpty()) publish()
             // Real YouTube Music home feed (SimpMusic-style),
             // fetched in parallel with the topic shelves instead
             // of blocking them, cached for a few minutes so
             // revisiting Home does not refetch it every time,
             // and timed out so a hung request cannot stall Home.
-            viewModelScope.launch {
+            launch {
                 val nowMs = System.currentTimeMillis()
                 val cachedFeed = synchronized(feedCacheLock) {
                     cachedFeedShelves.takeIf {
@@ -220,7 +232,9 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 .HomeFeed.parse(body)
                         }
                     }.getOrNull().orEmpty()
-                    if (fetched.isNotEmpty()) {
+                    if (fetched.isNotEmpty() &&
+                        loadGate.isCurrent(generation)
+                    ) {
                         synchronized(feedCacheLock) {
                             cachedFeedShelves = fetched
                             cachedFeedAtMs = System.currentTimeMillis()
@@ -228,8 +242,12 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                     }
                     fetched
                 }
-                if (feedShelves.isNotEmpty()) {
-                    prefixShelves = historyShelf + feedShelves
+                if (feedShelves.isNotEmpty() &&
+                    loadGate.isCurrent(generation)
+                ) {
+                    synchronized(publishLock) {
+                        prefixShelves = historyShelf + feedShelves
+                    }
                     publish()
                 }
             }
@@ -254,6 +272,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                             dataSource.search(rotatedQuery)
                         }
                             .getOrNull().orEmpty()
+                        ensureActive()
                         if (raw.isEmpty()) {
                             // One retry: a flaky first load must not
                             // leave the homepage empty.
@@ -261,6 +280,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 dataSource.search(query)
                             }
                                 .getOrNull().orEmpty()
+                            ensureActive()
                         }
                         vn.lobie.universemusic.core.helpers.LogHelper
                             .printd("Home shelf '$title': ${raw.size} songs")
@@ -286,25 +306,34 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                                 }
                                 .shuffled(kotlin.random.Random(seed + index))
                                 .take(40)
-                        if (songs.isNotEmpty()) {
-                            synchronized(done) {
+                        if (songs.isNotEmpty() &&
+                            loadGate.isCurrent(generation)
+                        ) {
+                            val updatedTopics = synchronized(done) {
                                 done[index] = HomeShelf(title, songs)
-                                topicShelves = done.entries
-                                    .sortedBy { it.key }
+                                done.entries.sortedBy { it.key }
                                     .map { it.value }
                             }
-                            synchronized(cachedShelves) {
-                                cachedShelves[index] = HomeShelf(title, songs)
+                            synchronized(publishLock) {
+                                topicShelves = updatedTopics
+                            }
+                            if (loadGate.isCurrent(generation)) {
+                                synchronized(cachedShelves) {
+                                    cachedShelves[index] =
+                                        HomeShelf(title, songs)
+                                }
                             }
                             publish()
                         }
                     }
                 }
             }.awaitAll()
-            topicShelves = synchronized(done) {
-                done.entries.sortedBy { it.key }.map { it.value }
+            synchronized(publishLock) {
+                topicShelves = synchronized(done) {
+                    done.entries.sortedBy { it.key }.map { it.value }
+                }
+                topicDone = true
             }
-            topicDone = true
             publish()
         }
     }
