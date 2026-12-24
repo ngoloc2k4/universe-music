@@ -331,6 +331,7 @@ fun SearchScreenContent(
                     }
                 } else {
                     if (screenState.results.isEmpty() &&
+                        uiState.search.isBlank() &&
                         uiState.history.isNotEmpty()
                     ) {
                         LazyColumn(
