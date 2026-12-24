@@ -104,7 +104,8 @@ fun SearchScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(top = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 androidx.compose.material3.OutlinedTextField(
