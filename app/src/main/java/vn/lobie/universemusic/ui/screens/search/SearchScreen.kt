@@ -90,8 +90,8 @@ fun SearchScreen(
     val hasResults =
         (uiState.screenState as? ScreenState.Success)?.results?.isNotEmpty() == true
     LaunchedEffect(hasResults) {
-        if (hasResults) {
-hideKeyboard()
+        if (hasResults && !editingQuery) {
+            hideKeyboard()
         }
     }
 
@@ -104,13 +104,23 @@ hideKeyboard()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 androidx.compose.material3.OutlinedTextField(
                     value = textFieldState.text.toString(),
                     onValueChange = { value ->
                         editingQuery = true
-                        textFieldState.setTextAndPlaceCursorAtEnd(value)
+                        val cursor = textFieldState.selection.start
+                        textFieldState.edit {
+                            replace(0, length, value)
+                            selection = androidx.compose.ui.text
+                                .TextRange(
+                                    (cursor + (value.length -
+                                        textFieldState.text.length))
+                                        .coerceIn(0, value.length)
+                                )
+                        }
                     },
                     placeholder = { Text(stringResource(R.string.search)) },
                     leadingIcon = {
@@ -148,7 +158,7 @@ hideKeyboard()
                                 searchViewModel.search()
                             }
                         ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(0.92f)
                 )
                 if (uiState.suggestions.isNotEmpty() && editingQuery) {
                     Column(
