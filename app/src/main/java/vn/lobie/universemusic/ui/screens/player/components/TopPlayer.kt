@@ -130,7 +130,21 @@ fun TopPlayer(
                         .fillMaxSize()
                         .clip(RoundedCornerShape(16.dp))
                 ) {
-                    VideoSurface(modifier = Modifier.fillMaxSize())
+                    // Only one VideoSurface may own the player's
+                    // TextureView at a time. Keeping the inline surface
+                    // composed under the fullscreen dialog let its
+                    // AndroidView update steal the texture back on any
+                    // recomposition, leaving fullscreen black; the
+                    // dialog surface is the sole owner while open.
+                    if (!fullscreen) {
+                        VideoSurface(modifier = Modifier.fillMaxSize())
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(androidx.compose.ui.graphics.Color.Black)
+                        )
+                    }
                     val quality by PlayerManager.videoQuality.collectAsState()
                     Text(
                         "⛶",
@@ -244,8 +258,19 @@ fun TopPlayer(
 @Composable
 private fun VideoSurface(modifier: Modifier = Modifier) {
     val controller by PlayerManager.controllerState.collectAsState()
-    var aspectRatio by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableFloatStateOf(16f / 9f)
+    // Seed from the player's current video size: onVideoSizeChanged is
+    // not replayed to a fresh listener, so reopening the player (or
+    // entering fullscreen) mid-track kept the 16:9 default and
+    // stretched portrait/4:3 video until the next size change.
+    var aspectRatio by androidx.compose.runtime.remember(controller) {
+        val size = controller?.videoSize
+        androidx.compose.runtime.mutableFloatStateOf(
+            if (size != null && size.width > 0 && size.height > 0) {
+                size.width.toFloat() / size.height
+            } else {
+                16f / 9f
+            }
+        )
     }
 
     DisposableEffect(controller) {
