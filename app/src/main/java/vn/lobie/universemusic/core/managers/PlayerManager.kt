@@ -119,37 +119,45 @@ object PlayerManager {
         if (_videoMode.value == enabled) return
         _videoMode.value = enabled
         applyVideoTrackSelection()
-        rebuildCurrentSource()
+        rebuildQueueSources()
     }
 
     fun setVideoQuality(quality: VideoQuality) {
         if (_videoQuality.value == quality) return
         _videoQuality.value = quality
         applyVideoTrackSelection()
-        rebuildCurrentSource()
+        rebuildQueueSources()
     }
 
     /**
-     * The merged source carries one video rendition, so a quality
-     * change rebuilds the current item at the same position. The
-     * audio comes back from cache, so the switch is brief.
+     * Whether an item's source carries a video stream is decided
+     * when the source is created, and ExoPlayer creates every
+     * queued item's source up front. Rebuilding only the current
+     * item left the rest of the queue in the old mode: after
+     * turning video on, the next song still had an audio-only
+     * source (black video surface until the toggle was flipped
+     * again), and after turning it off, later songs still opened
+     * their video stream. Rebuild the whole queue at the same
+     * position instead; sources resolve lazily on open and the
+     * audio comes back from cache, so the switch stays brief.
+     * A quality change needs the same treatment for a next track
+     * that was already preloaded at the old rendition.
      */
-    private fun rebuildCurrentSource() {
+    private fun rebuildQueueSources() {
         val controller = currentController ?: return
+        val count = controller.mediaItemCount
+        if (count == 0) return
         val index = controller.currentMediaItemIndex
-        val item = controller.currentMediaItem ?: return
-        val position = controller.currentPosition
-        val wasPlaying = controller.isPlaying
-        val rebuilt = androidx.media3.common.MediaItem.Builder()
-            .setUri(item.localConfiguration?.uri)
-            .setMediaId(item.mediaId)
-            .setMediaMetadata(item.mediaMetadata)
-            .build()
+            .coerceIn(0, count - 1)
+        val position = controller.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = controller.playWhenReady
+        val items = (0 until count).map { controller.getMediaItemAt(it) }
         vn.lobie.universemusic.core.helpers.LogHelper.printd(
-            "Rebuilding source videoMode=${_videoMode.value} " +
+            "Rebuilding $count queue sources " +
+                "videoMode=${_videoMode.value} " +
                 "quality=${_videoQuality.value.label}"
         )
-        controller.replaceMediaItem(index, rebuilt)
+        controller.replaceMediaItems(0, count, items)
         controller.seekTo(index, position)
         controller.prepare()
         if (wasPlaying) controller.play()

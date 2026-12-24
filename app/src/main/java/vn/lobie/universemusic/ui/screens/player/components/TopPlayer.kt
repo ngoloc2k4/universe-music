@@ -82,6 +82,12 @@ fun TopPlayer(
         var seekIndicatorNonce by androidx.compose.runtime.remember {
             androidx.compose.runtime.mutableIntStateOf(0)
         }
+        // Last direction shown: when the indicator clears to 0 the
+        // pill must fade out on the side it appeared on, not jump
+        // to the right because 0 is not < 0.
+        var lastSeekDirection by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableIntStateOf(1)
+        }
         androidx.compose.runtime.LaunchedEffect(seekIndicatorNonce) {
             if (seekIndicator != 0) {
                 kotlinx.coroutines.delay(600)
@@ -97,6 +103,7 @@ fun TopPlayer(
                         onDoubleTap = { offset ->
                             seekIndicator =
                                 if (offset.x < size.width / 2) -10 else 10
+                            lastSeekDirection = seekIndicator
                             seekIndicatorNonce++
                             val controller =
                                 PlayerManager.currentController
@@ -181,6 +188,8 @@ fun TopPlayer(
                                             seekIndicator = if (
                                                 offset.x < size.width / 2
                                             ) -10 else 10
+                                            lastSeekDirection =
+                                                seekIndicator
                                             seekIndicatorNonce++
                                             val controller = PlayerManager
                                                 .currentController
@@ -207,6 +216,22 @@ fun TopPlayer(
                                 }
                         ) {
                             VideoSurface(modifier = Modifier.fillMaxSize())
+                            // The pill in the outer Box sits behind
+                            // this dialog, so a fullscreen double-tap
+                            // seeked with no feedback at all.
+                            SeekIndicatorPill(
+                                visible = seekIndicator != 0,
+                                direction = lastSeekDirection,
+                                modifier = Modifier.align(
+                                    if (lastSeekDirection < 0) {
+                                        androidx.compose.ui.Alignment
+                                            .CenterStart
+                                    } else {
+                                        androidx.compose.ui.Alignment
+                                            .CenterEnd
+                                    }
+                                )
+                            )
                         }
                     }
                 }
@@ -251,33 +276,51 @@ fun TopPlayer(
             // Seek feedback overlays every mode (music cover, video,
             // lyrics); it used to live in the video branch only, so the
             // default music mode jumped 10s with nothing on screen.
-            androidx.compose.animation.AnimatedVisibility(
+            SeekIndicatorPill(
                 visible = seekIndicator != 0,
-                enter = androidx.compose.animation.fadeIn() +
-                    androidx.compose.animation.scaleIn(),
-                exit = androidx.compose.animation.fadeOut(),
+                direction = lastSeekDirection,
                 modifier = Modifier.align(
-                    if (seekIndicator < 0) {
+                    if (lastSeekDirection < 0) {
                         androidx.compose.ui.Alignment.CenterStart
                     } else {
                         androidx.compose.ui.Alignment.CenterEnd
                     }
                 )
-            ) {
-                Text(
-                    if (seekIndicator < 0) "⏪ 10s" else "10s ⏩",
-                    color = androidx.compose.ui.graphics.Color.White,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier
-                        .background(
-                            androidx.compose.ui.graphics.Color.Black
-                                .copy(alpha = 0.45f),
-                            RoundedCornerShape(24.dp)
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
+            )
         }
+    }
+}
+
+/**
+ * Double-tap ±10s feedback pill. [direction] is the last seek
+ * direction, kept after the pill hides so the exit animation
+ * stays on the side the pill appeared on.
+ */
+@Composable
+private fun SeekIndicatorPill(
+    visible: Boolean,
+    direction: Int,
+    modifier: Modifier = Modifier
+) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn() +
+            androidx.compose.animation.scaleIn(),
+        exit = androidx.compose.animation.fadeOut(),
+        modifier = modifier
+    ) {
+        Text(
+            if (direction < 0) "⏪ 10s" else "10s ⏩",
+            color = androidx.compose.ui.graphics.Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier
+                .background(
+                    androidx.compose.ui.graphics.Color.Black
+                        .copy(alpha = 0.45f),
+                    RoundedCornerShape(24.dp)
+                )
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 }
 

@@ -27,9 +27,10 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Builds one merged source per song: best audio plus the single
  * video rendition matching the selected quality (Auto caps at
- * 360p). Music-only vs video stays a track-selection change on
- * the same timeline; changing quality rebuilds the current source
- * at the same position.
+ * 360p). Whether the video stream is part of the source is
+ * decided here, at creation time, for every queued item, so
+ * toggling video mode or quality rebuilds the queue's sources
+ * at the same position (PlayerManager.rebuildQueueSources).
  *
  * Stream URLs are resolved lazily by [ResolvingDataSource] when a
  * source actually opens on a loader thread. Resolving eagerly in
