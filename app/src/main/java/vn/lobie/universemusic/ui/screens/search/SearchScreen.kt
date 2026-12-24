@@ -342,10 +342,13 @@ fun SearchScreenContent(
                         }
                     }
                 } else {
-                    if (screenState.results.isEmpty() &&
-                        uiState.search.isBlank() &&
-                        uiState.history.isNotEmpty()
-                    ) {
+                    val emptyContent = emptySearchContent(
+                        currentQuery = uiState.search,
+                        submittedQuery = uiState.submittedQuery,
+                        resultCount = screenState.results.size,
+                        hasHistory = uiState.history.isNotEmpty()
+                    )
+                    if (emptyContent == EmptySearchContent.HISTORY) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
@@ -405,7 +408,7 @@ fun SearchScreenContent(
                                 )
                             }
                         }
-                    } else {
+                    } else if (emptyContent == EmptySearchContent.NO_RESULTS) {
                         Column(
                             modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -414,6 +417,9 @@ fun SearchScreenContent(
                             Text(stringResource(R.string.no_results))
                         }
                     }
+                    // BLANK: still typing, nothing submitted yet and
+                    // no history; show nothing instead of a false
+                    // "no results".
                 }
             }
         }
