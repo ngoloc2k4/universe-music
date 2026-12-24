@@ -76,6 +76,7 @@ class PlaybackService : MediaLibraryService() {
     // track changes or playback reaches READY again, so a URL
     // expiring hours later in the same track can retry anew.
     private var freshStreamRetryTrackId: String? = null
+    private var freshStreamRetryPositionMs = 0L
     private var consecutiveRecoverySkips = 0
     private var currentVolumePercent: Int = Constants.Player.Volume.DEFAULT_PERCENT
 
@@ -192,7 +193,23 @@ class PlaybackService : MediaLibraryService() {
                     audioFallbackTrackId = null
                 }
                 if (mediaItem?.mediaId != freshStreamRetryTrackId) {
-                    freshStreamRetryTrackId = null
+                    // Only clear once playback is stable well past
+                    // the retry point; clearing on READY loops
+                    // retry -> READY -> error forever.
+                    val retryTrack = freshStreamRetryTrackId
+                    if (retryTrack != null) {
+                        serviceScope.launch {
+                            kotlinx.coroutines.delay(30_000)
+                            withContext(Dispatchers.Main) {
+                                if (freshStreamRetryTrackId == retryTrack &&
+                                    player.currentPosition >
+                                    freshStreamRetryPositionMs + 20_000
+                                ) {
+                                    freshStreamRetryTrackId = null
+                                }
+                            }
+                        }
+                    }
                 }
                 if (mediaItem != null && !mediaItem.isAvailable) {
                     skipToNextAvailableItem()
@@ -766,6 +783,7 @@ class PlaybackService : MediaLibraryService() {
         val position = player.currentPosition.coerceAtLeast(0)
         val wasPlaying = player.playWhenReady
         freshStreamRetryTrackId = trackId
+        freshStreamRetryPositionMs = position
         mediaSourceFactory.invalidateFormats(trackId)
         LogHelper.printd(
             "Stream HTTP error for $trackId, " +

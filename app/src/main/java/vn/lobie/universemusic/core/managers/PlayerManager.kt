@@ -551,11 +551,16 @@ object PlayerManager {
                         lastFailureAtMs = lastAutoMixFailureAtMs,
                     )
                 ) {
+                    val capturedGeneration = mixGeneration
+                    val capturedVideoId = videoId
                     scope.launch {
                         val enabled = runCatching {
                             datastore(context).getSettings().infinitePlay
                         }.getOrDefault(true)
-                        if (enabled) {
+                        if (enabled &&
+                            capturedGeneration == mixGeneration &&
+                            capturedVideoId == _currentSongId.value
+                        ) {
                             startMix(
                                 videoId = videoId,
                                 replaceQueue = false,
