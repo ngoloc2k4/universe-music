@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -95,6 +98,16 @@ fun SearchScreen(
         }
     }
 
+    // Tablet (>=840dp, same breakpoint as the nav rail): cap the
+    // search field width instead of stretching across the screen.
+    // Phones keep the full width.
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 840
+    val fieldModifier = if (isTablet) {
+        Modifier.widthIn(max = 720.dp).fillMaxWidth(0.92f)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+
     LaunchedEffect(textFieldState.text) {
         searchViewModel.onSearchFieldChange(textFieldState.text.toString())
     }
@@ -104,8 +117,8 @@ fun SearchScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .padding(top = 28.dp),
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 androidx.compose.material3.OutlinedTextField(
@@ -159,12 +172,11 @@ fun SearchScreen(
                                 searchViewModel.search()
                             }
                         ),
-                    modifier = Modifier.fillMaxWidth(0.92f)
+                    modifier = fieldModifier
                 )
                 if (uiState.suggestions.isNotEmpty() && editingQuery) {
                     Column(
-                        Modifier
-                            .fillMaxWidth()
+                        fieldModifier
                             .verticalScroll(rememberScrollState())
                     ) {
                         uiState.suggestions.take(6).forEach { suggestion ->
