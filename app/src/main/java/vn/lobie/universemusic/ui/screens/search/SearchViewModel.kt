@@ -65,7 +65,9 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         searchJob?.cancel()
         val query = _uiState.value.search
         submittedQuery = query
-        _uiState.update { it.copy(suggestions = listOf()) }
+        _uiState.update {
+            it.copy(suggestions = listOf(), submittedQuery = query)
+        }
         searchJob = viewModelScope.launch {
             if (query.isBlank()) {
                 _uiState.update {
