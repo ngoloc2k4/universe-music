@@ -120,8 +120,10 @@ hideKeyboard()
                         if (textFieldState.text.isNotEmpty()) {
                             IconButton(
                                 onClick = {
+                                    editingQuery = false
                                     textFieldState.setTextAndPlaceCursorAtEnd("")
                                     searchViewModel.onSearchFieldChange("")
+                                    searchViewModel.search()
                                 }
                             ) {
                                 Icon(
@@ -190,6 +192,11 @@ hideKeyboard()
             isLoggedIn = isLoggedIn,
             currentSongId = currentSongId,
             onAddToPlaylist = { addToPlaylistSong = it },
+            onHistoryTap = { query ->
+                textFieldState.setTextAndPlaceCursorAtEnd(query)
+                editingQuery = false
+                hideKeyboard()
+            },
             modifier = Modifier.padding(paddingValues),
         )
     }
@@ -210,6 +217,7 @@ fun SearchScreenContent(
     isLoggedIn: Boolean,
     modifier: Modifier = Modifier,
     onAddToPlaylist: (Song) -> Unit = {},
+    onHistoryTap: (String) -> Unit = {},
     currentSongId: String? = null,
 ) {
     Column(
@@ -311,7 +319,9 @@ fun SearchScreenContent(
                         }
                     }
                 } else {
-                    if (uiState.history.isNotEmpty()) {
+                    if (screenState.results.isEmpty() &&
+                        uiState.history.isNotEmpty()
+                    ) {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
@@ -364,6 +374,7 @@ fun SearchScreenContent(
                                         }
                                     },
                                     modifier = Modifier.clickable {
+                                        onHistoryTap(query)
                                         searchViewModel.onSearchFieldChange(query)
                                         searchViewModel.search()
                                     }
