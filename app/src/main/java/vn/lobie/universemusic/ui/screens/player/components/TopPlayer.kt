@@ -174,7 +174,37 @@ fun TopPlayer(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clickable { fullscreen = false }
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onTap = { fullscreen = false },
+                                        onDoubleTap = { offset ->
+                                            seekIndicator = if (
+                                                offset.x < size.width / 2
+                                            ) -10 else 10
+                                            seekIndicatorNonce++
+                                            val controller = PlayerManager
+                                                .currentController
+                                            if (controller != null) {
+                                                val delta = if (
+                                                    offset.x < size.width / 2
+                                                ) -10_000L else 10_000L
+                                                val duration =
+                                                    controller.duration
+                                                val target = controller
+                                                    .currentPosition + delta
+                                                controller.seekTo(
+                                                    if (duration > 0L) {
+                                                        target.coerceIn(
+                                                            0L, duration
+                                                        )
+                                                    } else {
+                                                        target.coerceAtLeast(0L)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
                         ) {
                             VideoSurface(modifier = Modifier.fillMaxSize())
                         }
