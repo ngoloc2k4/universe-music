@@ -232,10 +232,24 @@ class PlaybackService : MediaLibraryService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_READY) {
                     consecutiveRecoverySkips = 0
-                    // The retry worked; a later expiry in this same
-                    // track (long pause, seek hours on) may retry
-                    // again instead of skipping a playable song.
-                    freshStreamRetryTrackId = null
+                    // Do NOT clear the fresh-stream retry flag on
+                    // READY: retry -> READY -> HTTP error at an
+                    // unbuffered point would loop forever. Clear
+                    // only after stable playback past retry point.
+                    val retryTrack = freshStreamRetryTrackId
+                    if (retryTrack != null) {
+                        serviceScope.launch {
+                            kotlinx.coroutines.delay(30_000)
+                            withContext(Dispatchers.Main) {
+                                if (freshStreamRetryTrackId == retryTrack &&
+                                    player.currentPosition >
+                                    freshStreamRetryPositionMs + 20_000
+                                ) {
+                                    freshStreamRetryTrackId = null
+                                }
+                            }
+                        }
+                    }
                 }
                 if (playbackState == Player.STATE_IDLE) {
                     YoutubeStatsTracker.stopPlaybackTracking()
