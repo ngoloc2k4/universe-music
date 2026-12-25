@@ -15,6 +15,7 @@ import vn.lobie.universemusic.R
 import vn.lobie.universemusic.core.ApiResult
 import vn.lobie.universemusic.core.Constants
 import vn.lobie.universemusic.core.UniverseHttpClient
+import vn.lobie.universemusic.core.UpdateCheckLogic
 import vn.lobie.universemusic.core.exceptions.GithubRateLimitException
 import vn.lobie.universemusic.core.helpers.LogHelper.printe
 import vn.lobie.universemusic.data.database.AppDatabase
@@ -93,13 +94,19 @@ object VersionManager {
                     is ApiResult.Success -> {
                         val release = result.data
                         val outdated = when (settings.updateChannel) {
-                            UpdateChannel.Stable -> release.versionName.isNewUpdate(
-                                manualCheck
+                            UpdateChannel.Stable -> isNewUpdate(
+                                isNewer = UpdateCheckLogic.isNewerStable(
+                                    incoming = release.versionName,
+                                    installed = versionName.orEmpty()
+                                ),
+                                incomingId = release.versionName,
+                                manualCheck = manualCheck
                             )
 
-                            UpdateChannel.Beta -> BuildConfig.COMMIT_HASH.isNewUpdate(
-                                manualCheck,
-                                release.commit
+                            UpdateChannel.Beta -> isNewUpdate(
+                                isNewer = BuildConfig.COMMIT_HASH != release.commit,
+                                incomingId = release.commit,
+                                manualCheck = manualCheck
                             )
                         }
                         handleUpdateResult(
@@ -297,44 +304,32 @@ object VersionManager {
         versionRepository.ignoreVersion(version)
     }
 
-    private suspend fun String.isNewUpdate(
-        manualCheck: Boolean,
-        commitHash: String? = null
+    /**
+     * [incomingId] is what the update dialog stores on Ignore
+     * (release version on Stable, release commit on Beta), so the
+     * ignore list is checked against it. The old code compared
+     * the installed version on Stable, so ignoring a stable
+     * update never suppressed it, and it parsed the installed
+     * beta version name ("1.17.0-beta.78") with split(".") +
+     * toInt(), which threw and failed every Stable-channel check
+     * from a beta install.
+     */
+    private suspend fun isNewUpdate(
+        isNewer: Boolean,
+        incomingId: String,
+        manualCheck: Boolean
     ): Boolean {
-        val currentVersion = commitHash ?: versionName ?: return true
-        val isBeta = currentVersion.endsWith(Constants.BETA_SUFFIX)
-
-        if (this == currentVersion) {
-            return false
+        val ignoredIds = if (manualCheck) {
+            emptyList()
+        } else {
+            versionRepository.getIgnoredVersions().map { it.name }
         }
-
-        if (!manualCheck) {
-            val ignored = versionRepository.getIgnoredVersions()
-            if (ignored.contains(Version(currentVersion))) {
-                return false
-            }
-        }
-
-        if (commitHash != null) {
-            return true
-        }
-
-        val incomingParts = this.split(".").map { it.toInt() }
-        val currentParts =
-            currentVersion.removeSuffix(Constants.BETA_SUFFIX).split(".").map { it.toInt() }
-
-        val maxLength = maxOf(incomingParts.size, currentParts.size)
-        for (i in 0 until maxLength) {
-            val incoming = incomingParts.getOrElse(i) { 0 }
-            val current = currentParts.getOrElse(i) { 0 }
-
-            when {
-                incoming > current -> return true
-                incoming < current -> return false
-            }
-        }
-
-        return isBeta
+        return UpdateCheckLogic.shouldOfferUpdate(
+            isNewer = isNewer,
+            incomingId = incomingId,
+            ignoredIds = ignoredIds,
+            manualCheck = manualCheck
+        )
     }
 
 
