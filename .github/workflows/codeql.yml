@@ -73,7 +73,10 @@ jobs:
 
       - name: Build
         if: matrix.language == 'java-kotlin'
-        run: ./gradlew assembleRelease -Pbeta=true -PgitHash=${{ github.sha }}
+        # Standalone only: flavors differ only in the UPDATER_ENABLED flag,
+        # so one flavor analyzes the same source; building both dex-merged
+        # in parallel OOMed the Gradle daemon (beta.77, beta.79).
+        run: ./gradlew assembleStandaloneRelease -Pbeta=true -PgitHash=${{ github.sha }}
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4
