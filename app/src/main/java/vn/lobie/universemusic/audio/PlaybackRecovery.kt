@@ -28,6 +28,10 @@ object PlaybackRecovery {
 
     const val MAX_CONSECUTIVE_SKIPS = 3
 
+    /** Playback must get this far past the retry point (or reach
+     * the end of the track) before the one-retry flag clears. */
+    const val FRESH_STREAM_STABLE_MS = 20_000L
+
     private val containerErrorCodes = setOf(
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
@@ -62,5 +66,33 @@ object PlaybackRecovery {
         if (videoMode && !alreadyFellBack) return Action.FALLBACK_AUDIO_ONLY
         if (consecutiveSkips < MAX_CONSECUTIVE_SKIPS) return Action.SKIP_TRACK
         return Action.STOP
+    }
+
+    /**
+     * Whether the one-fresh-stream-retry flag for [retryTrackId]
+     * may clear. Clearing on READY would loop retry -> READY ->
+     * HTTP error at an unbuffered point forever, so the flag only
+     * clears once playback demonstrably works again: a different
+     * track is current (replaying the failed track later earns a
+     * fresh retry), playback moved well past the retry point, or
+     * it reached the end of the track (a retry near the end can
+     * never get [FRESH_STREAM_STABLE_MS] past its retry point,
+     * which matters under repeat-one where no track change
+     * follows). Each retry re-arms the flag at its own position,
+     * so clearing can never produce an unbounded retry loop.
+     */
+    fun shouldClearFreshStreamRetry(
+        retryTrackId: String?,
+        currentTrackId: String?,
+        positionMs: Long,
+        retryPositionMs: Long,
+        durationMs: Long,
+    ): Boolean {
+        if (retryTrackId == null) return false
+        if (currentTrackId != retryTrackId) return true
+        if (positionMs > retryPositionMs + FRESH_STREAM_STABLE_MS) {
+            return true
+        }
+        return durationMs > 0 && positionMs >= durationMs - 2_000
     }
 }

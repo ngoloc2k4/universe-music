@@ -72,11 +72,14 @@ class PlaybackService : MediaLibraryService() {
     private var audioFallbackTrackId: String? = null
 
     // Track that already used its one fresh-stream retry after an
-    // HTTP error status (expired signed URL). Cleared when the
-    // track changes or playback reaches READY again, so a URL
-    // expiring hours later in the same track can retry anew.
+    // HTTP error status (expired signed URL). Cleared by
+    // PlaybackRecovery.shouldClearFreshStreamRetry: on track
+    // change, or once playback is stable well past the retry
+    // point / reaches the end, so a URL expiring hours later can
+    // retry anew without looping retry -> READY -> error.
     private var freshStreamRetryTrackId: String? = null
     private var freshStreamRetryPositionMs = 0L
+    private var freshStreamRetryJob: kotlinx.coroutines.Job? = null
     private var consecutiveRecoverySkips = 0
     private var currentVolumePercent: Int = Constants.Player.Volume.DEFAULT_PERCENT
 
@@ -197,23 +200,13 @@ class PlaybackService : MediaLibraryService() {
                     mediaSourceFactory.clearAudioOnly()
                 }
                 if (mediaItem?.mediaId != freshStreamRetryTrackId) {
-                    // Only clear once playback is stable well past
-                    // the retry point; clearing on READY loops
-                    // retry -> READY -> error forever.
-                    val retryTrack = freshStreamRetryTrackId
-                    if (retryTrack != null) {
-                        serviceScope.launch {
-                            kotlinx.coroutines.delay(30_000)
-                            withContext(Dispatchers.Main) {
-                                if (freshStreamRetryTrackId == retryTrack &&
-                                    player.currentPosition >
-                                    freshStreamRetryPositionMs + 20_000
-                                ) {
-                                    freshStreamRetryTrackId = null
-                                }
-                            }
-                        }
-                    }
+                    // Moved on from the retried track: replaying it
+                    // later earns a fresh retry instead of skipping
+                    // on the first HTTP error. The retry's own
+                    // same-track transition does not clear, so a
+                    // failing fresh URL still cannot loop.
+                    freshStreamRetryTrackId = null
+                    freshStreamRetryJob?.cancel()
                 }
                 if (mediaItem != null && !mediaItem.isAvailable) {
                     skipToNextAvailableItem()
@@ -234,22 +227,9 @@ class PlaybackService : MediaLibraryService() {
                     consecutiveRecoverySkips = 0
                     // Do NOT clear the fresh-stream retry flag on
                     // READY: retry -> READY -> HTTP error at an
-                    // unbuffered point would loop forever. Clear
-                    // only after stable playback past retry point.
-                    val retryTrack = freshStreamRetryTrackId
-                    if (retryTrack != null) {
-                        serviceScope.launch {
-                            kotlinx.coroutines.delay(30_000)
-                            withContext(Dispatchers.Main) {
-                                if (freshStreamRetryTrackId == retryTrack &&
-                                    player.currentPosition >
-                                    freshStreamRetryPositionMs + 20_000
-                                ) {
-                                    freshStreamRetryTrackId = null
-                                }
-                            }
-                        }
-                    }
+                    // unbuffered point would loop forever. The
+                    // watcher started by retryWithFreshStream
+                    // clears it once playback is stable.
                 }
                 if (playbackState == Player.STATE_IDLE) {
                     YoutubeStatsTracker.stopPlaybackTracking()
@@ -432,6 +412,7 @@ class PlaybackService : MediaLibraryService() {
         sponsorJob?.cancel()
         crossfadeJob?.cancel()
         fadeInJob?.cancel()
+        freshStreamRetryJob?.cancel()
         PlayerManager.unregisterPlaybackService()
         try {
             loudnessEnhancer?.release()
@@ -822,7 +803,58 @@ class PlaybackService : MediaLibraryService() {
         player.seekTo(index, position)
         player.prepare()
         if (wasPlaying) player.play()
+        watchFreshStreamRetry(trackId)
         return true
+    }
+
+    /**
+     * Poll until the fresh-stream retry flag may clear. The old
+     * one-shot check 30s after READY missed every case where the
+     * user paused inside that window, the retry landed near the
+     * end of the track, or playback only stabilised later — the
+     * flag then stuck for the whole session and replaying the
+     * song skipped on its first HTTP error instead of retrying.
+     * Polling while paused is cheap and resumes clearing as soon
+     * as playback does. After 10 minutes the flag clears anyway:
+     * a fresh URL that was going to fail does so within seconds,
+     * and a track paused that long may well have an expired URL
+     * again on resume, which deserves its own retry.
+     */
+    private fun watchFreshStreamRetry(trackId: String) {
+        freshStreamRetryJob?.cancel()
+        freshStreamRetryJob = serviceScope.launch {
+            var polls = 0
+            while (true) {
+                kotlinx.coroutines.delay(2_000)
+                polls++
+                val cleared = withContext(Dispatchers.Main) {
+                    if (freshStreamRetryTrackId != trackId) {
+                        // Cleared on track change, or a newer retry
+                        // replaced this watcher.
+                        true
+                    } else if (
+                        PlaybackRecovery.shouldClearFreshStreamRetry(
+                            retryTrackId = trackId,
+                            currentTrackId =
+                                player.currentMediaItem?.mediaId,
+                            positionMs = player.currentPosition,
+                            retryPositionMs =
+                                freshStreamRetryPositionMs,
+                            durationMs = player.duration,
+                        )
+                    ) {
+                        freshStreamRetryTrackId = null
+                        true
+                    } else if (polls >= 300) {
+                        freshStreamRetryTrackId = null
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (cleared) break
+            }
+        }
     }
 
     private fun skipAfterError() {
