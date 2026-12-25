@@ -235,6 +235,7 @@ class MainActivity : ComponentActivity() {
         CaocConfig.Builder.create()
             .backgroundMode(CaocConfig.BACKGROUND_MODE_CRASH)
             .trackActivities(true)
+            .errorActivity(CrashActivity::class.java)
             .apply()
     }
 
