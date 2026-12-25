@@ -2,7 +2,9 @@ package vn.lobie.universemusic
 
 import androidx.media3.common.PlaybackException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.lobie.universemusic.audio.PlaybackRecovery
 
@@ -64,6 +66,34 @@ class PlaybackRecoveryTest {
                 consecutiveSkips = PlaybackRecovery.MAX_CONSECUTIVE_SKIPS,
                 alreadyRetriedFreshStream = true),
         )
+    }
+
+    @Test
+    fun `fresh stream retry flag clears only once playback works`() {
+        val clear = PlaybackRecovery::shouldClearFreshStreamRetry
+        // Nothing armed: nothing to clear.
+        assertFalse(clear(null, "a", 90_000, 10_000, 240_000))
+        // Still at / just past the retry point: keep the flag so
+        // retry -> READY -> HTTP error cannot loop.
+        assertFalse(clear("a", "a", 10_000, 10_000, 240_000))
+        assertFalse(clear("a", "a", 29_000, 10_000, 240_000))
+        // Stable well past the retry point: a later expiry in
+        // this track may retry anew.
+        assertTrue(clear("a", "a", 31_000, 10_000, 240_000))
+        // Paused at the retry point for any length of time: the
+        // flag survives until playback actually progresses.
+        assertFalse(clear("a", "a", 10_500, 10_000, 240_000))
+        // Retry near the end can never get 20s past its point;
+        // reaching the end proves the stream worked (repeat-one
+        // has no following track change to clear it).
+        assertFalse(clear("a", "a", 235_000, 230_000, 240_000))
+        assertTrue(clear("a", "a", 239_000, 230_000, 240_000))
+        // Moved to another track (or queue cleared): replaying
+        // the failed track later earns a fresh retry.
+        assertTrue(clear("a", "b", 0, 230_000, 240_000))
+        assertTrue(clear("a", null, 0, 230_000, 240_000))
+        // Unknown duration never counts as reaching the end.
+        assertFalse(clear("a", "a", 15_000, 10_000, -9_223_372_036_854_775_807L))
     }
 
     @Test
