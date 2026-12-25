@@ -74,6 +74,21 @@ class UniverseMediaSourceFactory(
         audioOnlyVideoId = youtubeId
     }
 
+    /**
+     * Forget the forced audio-only track. Without this the flag
+     * lived for the whole process: a song whose video stream
+     * failed once stayed audio-only on every later replay, even
+     * after other tracks played fine and the user toggled video
+     * off and back on. Cleared when playback moves to a
+     * different track and when the user explicitly re-requests
+     * video (toggle on / quality change), so the next source
+     * creation for that song tries video again; if it fails
+     * again, the one-time fallback re-arms the same way.
+     */
+    fun clearAudioOnly() {
+        audioOnlyVideoId = null
+    }
+
     private val loggedCacheKeys = ConcurrentHashMap<String, String>()
 
     private val resolvingFactory = ResolvingDataSource.Factory(

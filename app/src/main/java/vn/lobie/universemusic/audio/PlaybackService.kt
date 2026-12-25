@@ -189,8 +189,12 @@ class PlaybackService : MediaLibraryService() {
                 LogHelper.printd("Track transition reason=$reason id=${mediaItem?.mediaId}")
                 mediaItem?.mediaId?.let { startSponsorBlockSkip(it); startCrossfadeWatch(it) }
                 if (mediaItem?.mediaId != audioFallbackTrackId) {
-                    // A different track gets its own one-time fallback.
+                    // A different track gets its own one-time
+                    // fallback, and the previously failed track
+                    // may try video again when replayed instead
+                    // of staying audio-only for the process.
                     audioFallbackTrackId = null
+                    mediaSourceFactory.clearAudioOnly()
                 }
                 if (mediaItem?.mediaId != freshStreamRetryTrackId) {
                     // Only clear once playback is stable well past
@@ -745,6 +749,17 @@ class PlaybackService : MediaLibraryService() {
      * once per track, instead of leaving the user tapping play
      * into the same malformed-container error.
      */
+    /**
+     * The user explicitly re-requested video (toggle on or a
+     * quality change): forget the audio-only fallback so the
+     * rebuilt sources try the video stream again. If it fails
+     * again, onPlayerError re-arms the one-time fallback.
+     */
+    fun clearAudioOnlyFallback() {
+        audioFallbackTrackId = null
+        mediaSourceFactory.clearAudioOnly()
+    }
+
     private fun fallbackToAudioOnly(trackId: String): Boolean {
         val index = player.currentMediaItemIndex
         val item = player.currentMediaItem ?: return false
