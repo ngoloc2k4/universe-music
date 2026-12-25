@@ -1,12 +1,12 @@
 package vn.lobie.universemusic
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
@@ -20,27 +20,43 @@ class CrashActivity : Activity() {
         super.onCreate(savedInstanceState)
         val stack = CustomActivityOnCrash.getStackTraceFromIntent(intent)
             ?: "Unknown error"
-        val fullLog = buildString {
-            appendLine("Build version: ${BuildConfig.VERSION_NAME}")
-            appendLine("Device: ${Build.MODEL}")
-            appendLine(
-                "OS version: Android ${Build.VERSION.RELEASE} " +
-                    "(SDK ${Build.VERSION.SDK_INT})"
-            )
-            appendLine()
-            appendLine("Stack trace:")
-            append(stack)
-        }
+        // The library's own details string: build version, current
+        // date, device, OS version, stack trace and user actions.
+        // Hand-building it here dropped the date and user actions
+        // that the default error screen used to copy.
+        val fullLog =
+            CustomActivityOnCrash.getAllErrorDetailsFromIntent(this, intent)
+        val config = CustomActivityOnCrash.getConfigFromIntent(intent)
+        val padding = (16 * resources.displayMetrics.density).toInt()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 48, 48, 48)
+            setPadding(padding, padding, padding, padding)
         }
         root.addView(Button(this).apply {
             text = "Kiểm tra bản cập nhật"
             setOnClickListener {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
+                val url =
                     "https://github.com/ngoloc2k4/universe-music/releases/tag/beta"
-                )))
+                try {
+                    startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    )
+                } catch (e: ActivityNotFoundException) {
+                    // No browser on this device: crashing inside the
+                    // crash screen would lose the update path and
+                    // the log. Copy the link instead.
+                    val clipboard =
+                        getSystemService(Context.CLIPBOARD_SERVICE)
+                            as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("beta", url)
+                    )
+                    Toast.makeText(
+                        this@CrashActivity,
+                        "Không mở được trình duyệt, đã sao chép link bản beta",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         })
         root.addView(Button(this).apply {
@@ -59,7 +75,18 @@ class CrashActivity : Activity() {
         })
         root.addView(Button(this).apply {
             text = "Đóng"
-            setOnClickListener { finish() }
+            setOnClickListener {
+                // finish() alone leaves the error process (and any
+                // half-initialised app state in it) alive; the
+                // library default also kills the process.
+                if (config != null) {
+                    CustomActivityOnCrash.closeApplication(
+                        this@CrashActivity, config
+                    )
+                } else {
+                    finish()
+                }
+            }
         })
         root.addView(ScrollView(this).apply {
             addView(TextView(this@CrashActivity).apply {
