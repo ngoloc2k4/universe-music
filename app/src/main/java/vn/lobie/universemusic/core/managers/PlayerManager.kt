@@ -118,6 +118,11 @@ object PlayerManager {
     fun setVideoMode(enabled: Boolean) {
         if (_videoMode.value == enabled) return
         _videoMode.value = enabled
+        if (enabled) {
+            // Explicitly asking for video again retries a track
+            // that previously fell back to audio-only.
+            playbackService?.clearAudioOnlyFallback()
+        }
         applyVideoTrackSelection()
         rebuildQueueSources()
     }
@@ -125,6 +130,9 @@ object PlayerManager {
     fun setVideoQuality(quality: VideoQuality) {
         if (_videoQuality.value == quality) return
         _videoQuality.value = quality
+        // A different rendition may succeed where the failed
+        // one did not, so re-arm video for a fallen-back track.
+        playbackService?.clearAudioOnlyFallback()
         applyVideoTrackSelection()
         rebuildQueueSources()
     }
