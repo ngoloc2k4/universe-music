@@ -359,41 +359,25 @@ class PlaybackService : MediaLibraryService() {
             Constants.Player.Volume.MIN_PERCENT,
             Constants.Player.Volume.MAX_PERCENT
         )
+        // Percent volume, balancing toggle and fixed dB offset are
+        // combined exactly once in VolumeLogic; the enhancer only
+        // ever carries boost plus a positive dB offset.
+        val output = VolumeLogic.compute(
+            currentVolumePercent,
+            normalizeAudio,
+            volumeDb
+        )
+        baseVolume = output.baseVolume
         if (!::player.isInitialized) return
-
-        // Fixed dB offset on top of the percent volume; when
-        // normalization is on, LoudnessEnhancer below evens out
-        // loud/quiet tracks toward the same target.
-        val dbFactor = Math.pow(10.0, volumeDb / 20.0).toFloat()
-        if (currentVolumePercent <= Constants.Player.Volume.BOOST_THRESHOLD) {
-            baseVolume = (currentVolumePercent / 100f * dbFactor)
-                .coerceIn(0f, 1f)
-            applyOutputVolume()
-            try {
-                loudnessEnhancer?.setTargetGain(
-                    if (normalizeAudio) volumeDb * 100 else 0
-                )
-                loudnessEnhancer?.enabled = true
-            } catch (e: Exception) {
-                printe(
-                    message = "Failed to reset LoudnessEnhancer target gain: ${e.message}",
-                    exception = e
-                )
-            }
-        } else {
-            baseVolume = 1.0f
-            applyOutputVolume()
-            val boostPercent = currentVolumePercent - Constants.Player.Volume.BOOST_THRESHOLD
-            val gainMb = boostPercent * 10
-            try {
-                loudnessEnhancer?.setTargetGain(gainMb)
-                loudnessEnhancer?.enabled = true
-            } catch (e: Exception) {
-                printe(
-                    message = "Failed to set LoudnessEnhancer target gain: ${e.message}",
-                    exception = e
-                )
-            }
+        applyOutputVolume()
+        try {
+            loudnessEnhancer?.setTargetGain(output.enhancerGainMb)
+            loudnessEnhancer?.enabled = true
+        } catch (e: Exception) {
+            printe(
+                message = "Failed to set LoudnessEnhancer target gain: ${e.message}",
+                exception = e
+            )
         }
     }
 
