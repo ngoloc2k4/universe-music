@@ -1,6 +1,8 @@
 package vn.lobie.universemusic
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.lobie.universemusic.audio.CrossfadeLogic
 import vn.lobie.universemusic.audio.CrossfadeLogic.FadeStep
@@ -53,6 +55,18 @@ class CrossfadeLogicTest {
         assertEquals(FadeStep.FINISH, decide(remainingMs = 150L))
         assertEquals(FadeStep.FINISH, decide(remainingMs = 0L))
         assertEquals(FadeStep.CONTINUE, decide(remainingMs = 3_000L))
+    }
+
+    @Test
+    fun `repeat-one has no distinct next track to crossfade into`() {
+        // Repeat-one / one-item repeat-all: next index is itself.
+        assertFalse(CrossfadeLogic.hasDistinctNext(3, 3))
+        assertFalse(CrossfadeLogic.hasDistinctNext(0, 0))
+        // No next item at all (INDEX_UNSET).
+        assertFalse(CrossfadeLogic.hasDistinctNext(3, -1))
+        // Normal next, and repeat-all wrapping to the first track.
+        assertTrue(CrossfadeLogic.hasDistinctNext(3, 4))
+        assertTrue(CrossfadeLogic.hasDistinctNext(3, 0))
     }
 
     @Test

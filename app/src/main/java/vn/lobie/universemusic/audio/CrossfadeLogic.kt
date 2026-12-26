@@ -37,6 +37,17 @@ object CrossfadeLogic {
     const val FINISH_THRESHOLD_MS = 200L
 
     /**
+     * Whether crossfade has a different track to move into.
+     * hasNextMediaItem() is also true under repeat-one (and for a
+     * one-item queue under repeat-all), where the "next" item is
+     * the current one: fading out and seeking to it restarted the
+     * same song every loop, cutting its outro. Repeat-one must
+     * play the track out in full.
+     */
+    fun hasDistinctNext(currentIndex: Int, nextIndex: Int): Boolean =
+        nextIndex >= 0 && nextIndex != currentIndex
+
+    /**
      * Fade factor derived from the actual remaining time, so a
      * seek forward inside the window drops the volume to match
      * instead of dragging the old schedule over the next track.
