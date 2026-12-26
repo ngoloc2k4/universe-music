@@ -457,6 +457,8 @@ class PlaybackService : MediaLibraryService() {
         val playWhenReady: Boolean,
         val playbackState: Int,
         val hasNext: Boolean,
+        val currentIndex: Int,
+        val nextIndex: Int,
     )
 
     private suspend fun playerSnapshot(): PlayerSnapshot =
@@ -469,6 +471,8 @@ class PlaybackService : MediaLibraryService() {
                 playWhenReady = player.playWhenReady,
                 playbackState = player.playbackState,
                 hasNext = player.hasNextMediaItem(),
+                currentIndex = player.currentMediaItemIndex,
+                nextIndex = player.nextMediaItemIndex,
             )
         }
 
@@ -495,9 +499,14 @@ class PlaybackService : MediaLibraryService() {
                 if (seconds !in 5..10) continue
                 val snap = playerSnapshot()
                 if (snap.mediaId != videoId) return@launch
-                // Nothing to crossfade into on the last track:
-                // let it play out at full volume.
+                // Nothing to crossfade into on the last track, or
+                // under repeat-one where the next item is this
+                // track itself: let it play out at full volume.
                 if (!snap.isPlaying || !snap.hasNext ||
+                    !CrossfadeLogic.hasDistinctNext(
+                        snap.currentIndex,
+                        snap.nextIndex
+                    ) ||
                     snap.durationMs <= 0
                 ) continue
                 val remaining = snap.durationMs - snap.positionMs
@@ -575,11 +584,17 @@ class PlaybackService : MediaLibraryService() {
                         applyOutputVolume()
                         outcome = FadeOutcome.ABORT_REWATCH
                     }
-                    !player.hasNextMediaItem() -> {
-                        // Last track: let it end at full volume
-                        // instead of fading into silence.
+                    !CrossfadeLogic.hasDistinctNext(
+                        player.currentMediaItemIndex,
+                        player.nextMediaItemIndex
+                    ) -> {
+                        // Last track, or repeat-one switched on
+                        // mid-fade: restore full volume and keep
+                        // watching instead of fading into silence
+                        // or restarting the same track.
                         fadeFactor = 1.0f
                         applyOutputVolume()
+                        outcome = FadeOutcome.ABORT_REWATCH
                     }
                     else -> {
                         val nextId = player
