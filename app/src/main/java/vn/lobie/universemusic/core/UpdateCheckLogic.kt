@@ -49,6 +49,29 @@ object UpdateCheckLogic {
     }
 
     /**
+     * Download URL of the standalone APK among a release's
+     * assets, or null when the release carries none. Asset names
+     * changed on 27/12/2026 (UniverseMusic.apk ->
+     * UniverseMusic_v1.17.0_beta84.apk, stable
+     * UniverseMusic_v1.17.0.apk), so a hardcoded asset name in
+     * the download URL 404s; pick from the assets the API
+     * actually returned instead. The store flavor
+     * (...-store.apk) has the updater disabled and is never the
+     * in-app update.
+     */
+    fun pickApkDownloadUrl(
+        assets: List<Pair<String, String>>,
+    ): String? {
+        val apks = assets.filter { (name, _) ->
+            name.endsWith(".apk", ignoreCase = true) &&
+                !name.contains("-store", ignoreCase = true)
+        }
+        return (apks.firstOrNull { (name, _) ->
+            name.startsWith("UniverseMusic", ignoreCase = true)
+        } ?: apks.firstOrNull())?.second
+    }
+
+    /**
      * Whether an update should be offered. [incomingId] is what
      * the update dialog stores when the user taps Ignore (the
      * release version on Stable, the release commit on Beta), so

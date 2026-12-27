@@ -2,6 +2,7 @@ package vn.lobie.universemusic.models.github
 
 import androidx.compose.runtime.Immutable
 import vn.lobie.universemusic.core.Constants
+import vn.lobie.universemusic.core.UpdateCheckLogic
 import vn.lobie.universemusic.core.helpers.ComposeHelper.getBulletPointsFromMarkdown
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -29,7 +30,9 @@ data class GithubReleaseResponse(
             body.getBulletPointsFromMarkdown()
 
     val downloadUrl: String
-        get() = if (isBeta)
+        get() = UpdateCheckLogic.pickApkDownloadUrl(
+            assets.map { it.name to it.url }
+        ) ?: if (isBeta)
             Constants.Url.Github.Beta.DOWNLOAD
         else
             Constants.Url.Github.Release.DOWNLOAD
@@ -38,6 +41,7 @@ data class GithubReleaseResponse(
 
 @Serializable
 data class AssetsResponse(
+    val name: String = "",
     @SerialName("browser_download_url")
     val url: String,
 )
