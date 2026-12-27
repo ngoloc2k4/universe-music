@@ -114,11 +114,16 @@ jobs:
       - name: Collect APKs and checksums
         run: |
           mkdir -p release-apks
-          cp app/build/outputs/apk/standalone/release/${{ env.APK_FILE_NAME }}.apk \
-            release-apks/${{ env.APK_FILE_NAME }}.apk
           if [[ "${{ steps.meta.outputs.channel }}" == "stable" ]]; then
+            name="${{ env.APK_FILE_NAME }}_v${{ steps.meta.outputs.version }}"
+            cp app/build/outputs/apk/standalone/release/${{ env.APK_FILE_NAME }}.apk \
+              "release-apks/${name}.apk"
             cp app/build/outputs/apk/store/release/${{ env.APK_FILE_NAME }}-store.apk \
-              release-apks/${{ env.APK_FILE_NAME }}-store.apk
+              "release-apks/${name}-store.apk"
+          else
+            name="${{ env.APK_FILE_NAME }}_v${{ steps.meta.outputs.version }}_beta${{ github.run_number }}"
+            cp app/build/outputs/apk/standalone/release/${{ env.APK_FILE_NAME }}.apk \
+              "release-apks/${name}.apk"
           fi
           cd release-apks && sha256sum ./*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt
 
