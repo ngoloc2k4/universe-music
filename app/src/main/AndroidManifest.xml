@@ -105,6 +105,6 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
-    <activity android:name=".CrashActivity" android:exported="false" />
+    <activity android:name=".CrashActivity" android:exported="false" android:process=":error_activity" />
     </application>
 </manifest>
