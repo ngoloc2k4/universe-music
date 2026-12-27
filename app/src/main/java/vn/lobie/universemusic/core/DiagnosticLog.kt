@@ -19,7 +19,16 @@ object DiagnosticLog {
 
     private lateinit var logFile: File
 
+    @Volatile
+    private var initialized = false
+
     fun initialize(context: Context) {
+        // Called from both Application and MainActivity. A second
+        // call stacked another crash handler on the first (every
+        // crash written twice) and duplicated the startup and
+        // previous-exit lines in the log.
+        if (initialized) return
+        initialized = true
         // Enabled in every build: beta testers need a way to send
         // logs without a special diagnostic APK. The file stays in
         // app-private storage and is only shared by the user.

@@ -38,7 +38,6 @@ import vn.lobie.universemusic.ui.components.dialog.DatabaseDestructionDialog
 import vn.lobie.universemusic.ui.components.dialog.UpdateDialog
 import vn.lobie.universemusic.ui.navigation.NavigationRoot
 import vn.lobie.universemusic.ui.theme.UniverseMusicTheme
-import cat.ereza.customactivityoncrash.config.CaocConfig
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -58,8 +57,6 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
 
         super.onCreate(savedInstanceState)
-
-        initCaoc()
 
         enableEdgeToEdge()
         setContent {
@@ -229,14 +226,6 @@ class MainActivity : ComponentActivity() {
 
     private fun initNewPipe() {
         NewPipe.init(YoutubeExtractor())
-    }
-
-    private fun initCaoc() {
-        CaocConfig.Builder.create()
-            .backgroundMode(CaocConfig.BACKGROUND_MODE_CRASH)
-            .trackActivities(true)
-            .errorActivity(CrashActivity::class.java)
-            .apply()
     }
 
     private fun checkForUpdate() {
