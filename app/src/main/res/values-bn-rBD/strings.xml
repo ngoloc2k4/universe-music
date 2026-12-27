@@ -229,8 +229,6 @@
     <string name="log_address_copied">লগ ঠিকানা কপি হয়েছে</string>
     <string name="show_log_qr">লগ QR কোড দেখান</string>
     <string name="show_log_qr_subtitle">লাইভ ডায়াগনস্টিকস লগ খুলতে স্ক্যান করুন</string>
-    <string name="video_mode">ভিডিও</string>
-    <string name="video_quality">ভিডিও মান</string>
     <string name="all">সব</string>
     <string name="account_and_region">অ্যাকাউন্ট ও অঞ্চল</string>
     <string name="log_in_sync_subtitle">আপনার অ্যাকাউন্টের সাথে সিঙ্ক করতে সাইন ইন করুন</string>

@@ -17,8 +17,6 @@
     <string name="log_address_copied">لاگ پتہ کاپی ہو گیا</string>
     <string name="show_log_qr">لاگ QR کوڈ دکھائیں</string>
     <string name="show_log_qr_subtitle">لائیو تشخیصی لاگ کھولنے کے لیے اسکین کریں</string>
-    <string name="video_mode">ویڈیو</string>
-    <string name="video_quality">ویڈیو معیار</string>
     <string name="all">سب</string>
     <string name="account_and_region">اکاؤنٹ اور علاقہ</string>
     <string name="log_in_sync_subtitle">اپنے اکاؤنٹ سے ہم آہنگ کرنے کے لیے سائن ان کریں</string>

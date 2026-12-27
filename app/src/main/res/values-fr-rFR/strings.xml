@@ -229,8 +229,6 @@
     <string name="log_address_copied">Adresse du journal copiée</string>
     <string name="show_log_qr">Afficher le QR du journal</string>
     <string name="show_log_qr_subtitle">Scannez pour ouvrir le journal de diagnostic en direct</string>
-    <string name="video_mode">Vidéo</string>
-    <string name="video_quality">Qualité vidéo</string>
     <string name="all">Tout</string>
     <string name="account_and_region">Compte et région</string>
     <string name="log_in_sync_subtitle">Connectez-vous pour synchroniser avec votre compte</string>

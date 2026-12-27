@@ -229,8 +229,6 @@
     <string name="log_address_copied">Log-Adresse kopiert</string>
     <string name="show_log_qr">Log-QR-Code anzeigen</string>
     <string name="show_log_qr_subtitle">Scannen, um das Live-Diagnoseprotokoll zu öffnen</string>
-    <string name="video_mode">Video</string>
-    <string name="video_quality">Videoqualität</string>
     <string name="all">Alle</string>
     <string name="account_and_region">Konto und Region</string>
     <string name="log_in_sync_subtitle">Melde dich an, um mit deinem Konto zu synchronisieren</string>

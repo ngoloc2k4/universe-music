@@ -229,8 +229,6 @@
     <string name="log_address_copied">ログアドレスをコピーしました</string>
     <string name="show_log_qr">ログQRコードを表示</string>
     <string name="show_log_qr_subtitle">スキャンしてライブ診断ログを開く</string>
-    <string name="video_mode">動画</string>
-    <string name="video_quality">動画品質</string>
     <string name="all">すべて</string>
     <string name="account_and_region">アカウントと地域</string>
     <string name="log_in_sync_subtitle">アカウントと同期するにはログイン</string>

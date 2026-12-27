@@ -1347,15 +1347,15 @@ object YoutubeDataExtractor {
     }
 
     /**
-     * Audio + video renditions for seamless music/video switching.
-     * Downloaded songs return their local file as audio-only.
+     * Audio stream for a song. Downloaded songs return their
+     * local file.
      */
     suspend fun getSongStreams(context: Context, song: Song): StreamFormats {
         val localSongRepository = AppDatabase.getInstance(context).songRepository()
         val savedSong = runCatching { localSongRepository.getSong(song.youtubeId) }
             .getOrNull()
         if (savedSong?.audioFilePath != null) {
-            return StreamFormats(audioUrl = savedSong.audioFilePath, videos = emptyList())
+            return StreamFormats(audioUrl = savedSong.audioFilePath)
         }
 
         resolveAnonymousStreamFormats(song.youtubeId)?.let { formats ->
@@ -1374,10 +1374,10 @@ object YoutubeDataExtractor {
             // Public API fallbacks on old devices: Piped, then
             // Invidious, both with dynamically fetched instances.
             resolvePipedStream(song.youtubeId)?.let { url ->
-                return StreamFormats(audioUrl = url, videos = emptyList())
+                return StreamFormats(audioUrl = url)
             }
             resolveInvidiousStream(song.youtubeId)?.let { url ->
-                return StreamFormats(audioUrl = url, videos = emptyList())
+                return StreamFormats(audioUrl = url)
             }
             throw Exception(
                 "${song.youtubeId} : No stream from any source"
@@ -1508,26 +1508,8 @@ object YoutubeDataExtractor {
         val audioMimeType =
             bestAudio["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty()
 
-        val videos = formats
-            .filter {
-                it["mimeType"]?.jsonPrimitive?.contentOrNull
-                    ?.startsWith("video/", ignoreCase = true) == true
-            }
-            .mapNotNull { format ->
-                val height = format["height"]?.jsonPrimitive?.intOrNull
-                    ?: return@mapNotNull null
-                VideoRendition(
-                    height = height,
-                    width = format["width"]?.jsonPrimitive?.intOrNull ?: 0,
-                    bitrate = format["bitrate"]?.jsonPrimitive?.intOrNull ?: 0,
-                    mimeType = format["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                    url = format["url"]?.jsonPrimitive?.contentOrNull.orEmpty(),
-                )
-            }
-
         return StreamFormats(
             audioUrl = audioUrl,
-            videos = StreamFormats.selectRenditions(videos),
             audioMimeType = audioMimeType,
         )
     }
@@ -1539,23 +1521,8 @@ object YoutubeDataExtractor {
             .filter { it.content.isNotBlank() }
             .maxByOrNull { it.averageBitrate }
             ?: error("No valid audio streams found")
-        val audioUrl = bestAudio.content
-        val videos = extractor.videoOnlyStreams
-            .filter { it.content.isNotBlank() }
-            .mapNotNull { stream ->
-                val height = Regex("""(\d+)p""").find(stream.resolution)
-                    ?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
-                VideoRendition(
-                    height = height,
-                    width = 0,
-                    bitrate = stream.bitrate,
-                    mimeType = stream.format?.mimeType.orEmpty(),
-                    url = stream.content,
-                )
-            }
         return StreamFormats(
-            audioUrl = audioUrl,
-            videos = StreamFormats.selectRenditions(videos),
+            audioUrl = bestAudio.content,
             audioMimeType = bestAudio.format?.mimeType.orEmpty(),
         )
     }

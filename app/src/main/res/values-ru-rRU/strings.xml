@@ -229,8 +229,6 @@
     <string name="log_address_copied">Адрес журнала скопирован</string>
     <string name="show_log_qr">Показать QR журнала</string>
     <string name="show_log_qr_subtitle">Сканируйте, чтобы открыть живой журнал диагностики</string>
-    <string name="video_mode">Видео</string>
-    <string name="video_quality">Качество видео</string>
     <string name="all">Все</string>
     <string name="account_and_region">Аккаунт и регион</string>
     <string name="log_in_sync_subtitle">Войдите для синхронизации с аккаунтом</string>
