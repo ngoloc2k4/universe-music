@@ -8,8 +8,8 @@ import androidx.media3.common.PlaybackException
  * length"). Without recovery the player just toasts and every tap
  * on play repeats the same error on the same bytes.
  *
- * Order: in video mode, drop this track to audio-only once; if it
- * still fails (or video was already off), skip to the next track,
+ * Playback is audio-only, so a container/decoder error means
+ * the audio bytes themselves are bad: skip to the next track,
  * capped so a queue of broken items cannot skip forever; then stop.
  *
  * An HTTP error status (typically 403) usually means the signed
@@ -23,7 +23,7 @@ import androidx.media3.common.PlaybackException
 object PlaybackRecovery {
 
     enum class Action {
-        FALLBACK_AUDIO_ONLY, RETRY_FRESH_STREAM, SKIP_TRACK, STOP
+        RETRY_FRESH_STREAM, SKIP_TRACK, STOP
     }
 
     const val MAX_CONSECUTIVE_SKIPS = 3
@@ -46,8 +46,6 @@ object PlaybackRecovery {
 
     fun decide(
         errorCode: Int,
-        videoMode: Boolean,
-        alreadyFellBack: Boolean,
         consecutiveSkips: Int,
         alreadyRetriedFreshStream: Boolean = false,
     ): Action? {
@@ -63,7 +61,6 @@ object PlaybackRecovery {
             return Action.STOP
         }
         if (errorCode !in containerErrorCodes) return null
-        if (videoMode && !alreadyFellBack) return Action.FALLBACK_AUDIO_ONLY
         if (consecutiveSkips < MAX_CONSECUTIVE_SKIPS) return Action.SKIP_TRACK
         return Action.STOP
     }

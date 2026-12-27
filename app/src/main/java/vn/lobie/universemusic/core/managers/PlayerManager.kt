@@ -22,7 +22,6 @@ import vn.lobie.universemusic.extensions.toSong
 import vn.lobie.universemusic.models.PlaybackAudioInfo
 import vn.lobie.universemusic.models.Playlist
 import vn.lobie.universemusic.models.Song
-import vn.lobie.universemusic.models.enums.VideoQuality
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
@@ -103,90 +102,6 @@ object PlayerManager {
 
     private val _sleepTimerRemainingSeconds = MutableStateFlow<Long?>(null)
     val sleepTimerRemainingSeconds: StateFlow<Long?> = _sleepTimerRemainingSeconds.asStateFlow()
-
-    private val _videoMode = MutableStateFlow(false)
-    val videoMode: StateFlow<Boolean> = _videoMode.asStateFlow()
-
-    private val _videoQuality = MutableStateFlow(VideoQuality.AUTO)
-    val videoQuality: StateFlow<VideoQuality> = _videoQuality.asStateFlow()
-
-    /**
-     * Music-only <-> video is a track-selection change on the same
-     * merged source and timeline: position and audio continue
-     * untouched, so the switch does not stutter.
-     */
-    fun setVideoMode(enabled: Boolean) {
-        // Video mode removed: always audio for smooth playback.
-        if (_videoMode.value == false) return
-        _videoMode.value = enabled
-        if (enabled) {
-            // Explicitly asking for video again retries a track
-            // that previously fell back to audio-only.
-            playbackService?.clearAudioOnlyFallback()
-        }
-        applyVideoTrackSelection()
-        rebuildQueueSources()
-    }
-
-    fun setVideoQuality(quality: VideoQuality) {
-        if (_videoQuality.value == quality) return
-        _videoQuality.value = quality
-        // A different rendition may succeed where the failed
-        // one did not, so re-arm video for a fallen-back track.
-        playbackService?.clearAudioOnlyFallback()
-        applyVideoTrackSelection()
-        rebuildQueueSources()
-    }
-
-    /**
-     * Whether an item's source carries a video stream is decided
-     * when the source is created, and ExoPlayer creates every
-     * queued item's source up front. Rebuilding only the current
-     * item left the rest of the queue in the old mode: after
-     * turning video on, the next song still had an audio-only
-     * source (black video surface until the toggle was flipped
-     * again), and after turning it off, later songs still opened
-     * their video stream. Rebuild the whole queue at the same
-     * position instead; sources resolve lazily on open and the
-     * audio comes back from cache, so the switch stays brief.
-     * A quality change needs the same treatment for a next track
-     * that was already preloaded at the old rendition.
-     */
-    private fun rebuildQueueSources() {
-        val controller = currentController ?: return
-        val count = controller.mediaItemCount
-        if (count == 0) return
-        val index = controller.currentMediaItemIndex
-            .coerceIn(0, count - 1)
-        val position = controller.currentPosition.coerceAtLeast(0L)
-        val wasPlaying = controller.playWhenReady
-        val items = (0 until count).map { controller.getMediaItemAt(it) }
-        vn.lobie.universemusic.core.helpers.LogHelper.printd(
-            "Rebuilding $count queue sources " +
-                "videoMode=${_videoMode.value} " +
-                "quality=${_videoQuality.value.label}"
-        )
-        controller.replaceMediaItems(0, count, items)
-        controller.seekTo(index, position)
-        controller.prepare()
-        if (wasPlaying) controller.play()
-    }
-
-    private fun applyVideoTrackSelection() {
-        val controller = currentController ?: return
-        val quality = _videoQuality.value
-        controller.trackSelectionParameters =
-            controller.trackSelectionParameters.buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !_videoMode.value)
-                .apply {
-                    if (quality == VideoQuality.AUTO) {
-                        clearVideoSizeConstraints()
-                    } else {
-                        setMaxVideoSize(Int.MAX_VALUE, quality.maxHeight)
-                    }
-                }
-                .build()
-    }
 
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()

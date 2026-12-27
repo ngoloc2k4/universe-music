@@ -67,10 +67,8 @@ class PlaybackService : MediaLibraryService() {
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private lateinit var mediaSourceFactory: UniverseMediaSourceFactory
 
-    // Container/decoder error recovery state: one audio-only
-    // fallback per track, capped consecutive skips (PlaybackRecovery).
-    private var audioFallbackTrackId: String? = null
-
+    // Container/decoder error recovery state: capped
+    // consecutive skips (PlaybackRecovery).
     // Track that already used its one fresh-stream retry after an
     // HTTP error status (expired signed URL). Cleared by
     // PlaybackRecovery.shouldClearFreshStreamRetry: on track
@@ -157,9 +155,8 @@ class PlaybackService : MediaLibraryService() {
             player.trackSelectionParameters
                 .buildUpon()
                 .setAudioOffloadPreferences(audioOffloadPreferences)
-                // Music-only by default: the merged source carries
-                // video renditions, but a disabled video track is
-                // neither selected nor downloaded until video mode.
+                // Audio-only: never select or download a video
+                // track, even if a source somehow carries one.
                 .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
                 .build()
 
@@ -191,14 +188,6 @@ class PlaybackService : MediaLibraryService() {
             ) {
                 LogHelper.printd("Track transition reason=$reason id=${mediaItem?.mediaId}")
                 mediaItem?.mediaId?.let { startSponsorBlockSkip(it); startCrossfadeWatch(it) }
-                if (mediaItem?.mediaId != audioFallbackTrackId) {
-                    // A different track gets its own one-time
-                    // fallback, and the previously failed track
-                    // may try video again when replayed instead
-                    // of staying audio-only for the process.
-                    audioFallbackTrackId = null
-                    mediaSourceFactory.clearAudioOnly()
-                }
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT ||
                     mediaItem?.mediaId != freshStreamRetryTrackId
                 ) {
@@ -247,18 +236,11 @@ class PlaybackService : MediaLibraryService() {
                 val trackId = player.currentMediaItem?.mediaId
                 val action = PlaybackRecovery.decide(
                     errorCode = error.errorCode,
-                    videoMode = PlayerManager.videoMode.value,
-                    alreadyFellBack = trackId != null &&
-                        trackId == audioFallbackTrackId,
                     consecutiveSkips = consecutiveRecoverySkips,
                     alreadyRetriedFreshStream = trackId != null &&
                         trackId == freshStreamRetryTrackId,
                 )
                 when (action) {
-                    PlaybackRecovery.Action.FALLBACK_AUDIO_ONLY ->
-                        if (trackId == null || !fallbackToAudioOnly(trackId)) {
-                            showErrorToast(error)
-                        }
                     PlaybackRecovery.Action.RETRY_FRESH_STREAM ->
                         if (trackId == null ||
                             !retryWithFreshStream(trackId)
@@ -745,46 +727,6 @@ class PlaybackService : MediaLibraryService() {
 
     private fun showErrorToast(error: PlaybackException) {
         Toast.makeText(applicationContext, error.message, Toast.LENGTH_LONG).show()
-    }
-
-    /**
-     * Rebuild the current track audio-only at the same position,
-     * once per track, instead of leaving the user tapping play
-     * into the same malformed-container error.
-     */
-    /**
-     * The user explicitly re-requested video (toggle on or a
-     * quality change): forget the audio-only fallback so the
-     * rebuilt sources try the video stream again. If it fails
-     * again, onPlayerError re-arms the one-time fallback.
-     */
-    fun clearAudioOnlyFallback() {
-        audioFallbackTrackId = null
-        mediaSourceFactory.clearAudioOnly()
-    }
-
-    private fun fallbackToAudioOnly(trackId: String): Boolean {
-        val index = player.currentMediaItemIndex
-        val item = player.currentMediaItem ?: return false
-        if (index < 0 || index >= player.mediaItemCount) return false
-        val position = player.currentPosition.coerceAtLeast(0)
-        val wasPlaying = player.playWhenReady
-        audioFallbackTrackId = trackId
-        mediaSourceFactory.forceAudioOnly(trackId)
-        LogHelper.printd(
-            "Video stream failed for $trackId, " +
-                "falling back to audio-only at ${position}ms"
-        )
-        player.replaceMediaItem(index, item)
-        player.seekTo(index, position)
-        player.prepare()
-        if (wasPlaying) player.play()
-        Toast.makeText(
-            applicationContext,
-            getString(R.string.video_fallback_audio_only),
-            Toast.LENGTH_SHORT
-        ).show()
-        return true
     }
 
     /**
