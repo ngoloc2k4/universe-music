@@ -199,7 +199,9 @@ class PlaybackService : MediaLibraryService() {
                     audioFallbackTrackId = null
                     mediaSourceFactory.clearAudioOnly()
                 }
-                if (mediaItem?.mediaId != freshStreamRetryTrackId) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT ||
+                    mediaItem?.mediaId != freshStreamRetryTrackId
+                ) {
                     // Moved on from the retried track: replaying it
                     // later earns a fresh retry instead of skipping
                     // on the first HTTP error. The retry's own
@@ -459,6 +461,7 @@ class PlaybackService : MediaLibraryService() {
         val hasNext: Boolean,
         val currentIndex: Int,
         val nextIndex: Int,
+        val repeatMode: Int,
     )
 
     private suspend fun playerSnapshot(): PlayerSnapshot =
@@ -473,6 +476,7 @@ class PlaybackService : MediaLibraryService() {
                 hasNext = player.hasNextMediaItem(),
                 currentIndex = player.currentMediaItemIndex,
                 nextIndex = player.nextMediaItemIndex,
+                repeatMode = player.repeatMode,
             )
         }
 
@@ -533,6 +537,11 @@ class PlaybackService : MediaLibraryService() {
             val seconds =
                 vn.lobie.universemusic.core.SourcePrefs.crossfadeSeconds
             val snap = playerSnapshot()
+            if (snap.repeatMode == Player.REPEAT_MODE_ONE) {
+                fadeFactor = 1.0f
+                withContext(Dispatchers.Main) { applyOutputVolume() }
+                return FadeOutcome.ABORT_REWATCH
+            }
             val remaining = if (snap.durationMs > 0) {
                 snap.durationMs - snap.positionMs
             } else {
