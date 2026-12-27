@@ -31,8 +31,6 @@ import vn.lobie.universemusic.core.managers.PlayerManager
 import vn.lobie.universemusic.ui.components.materialu.dropdown.DropdownItem
 import vn.lobie.universemusic.ui.components.materialu.dropdown.MaterialUDropdownItem
 import vn.lobie.universemusic.ui.icons.lyrics
-import vn.lobie.universemusic.ui.icons.music_video
-import vn.lobie.universemusic.models.enums.VideoQuality
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
