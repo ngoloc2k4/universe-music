@@ -229,8 +229,6 @@
     <string name="log_address_copied">日志地址已复制</string>
     <string name="show_log_qr">显示日志二维码</string>
     <string name="show_log_qr_subtitle">扫描打开实时诊断日志</string>
-    <string name="video_mode">视频</string>
-    <string name="video_quality">视频质量</string>
     <string name="all">全部</string>
     <string name="account_and_region">账户和地区</string>
     <string name="log_in_sync_subtitle">登录以与你的账户同步</string>

@@ -229,8 +229,6 @@
     <string name="log_address_copied">Endereço do log copiado</string>
     <string name="show_log_qr">Mostrar QR do log</string>
     <string name="show_log_qr_subtitle">Escaneie para abrir o log de diagnósticos ao vivo</string>
-    <string name="video_mode">Vídeo</string>
-    <string name="video_quality">Qualidade do vídeo</string>
     <string name="all">Tudo</string>
     <string name="account_and_region">Conta e região</string>
     <string name="log_in_sync_subtitle">Entre para sincronizar com sua conta</string>
