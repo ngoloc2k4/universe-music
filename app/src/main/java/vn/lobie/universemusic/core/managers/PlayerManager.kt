@@ -116,7 +116,8 @@ object PlayerManager {
      * untouched, so the switch does not stutter.
      */
     fun setVideoMode(enabled: Boolean) {
-        if (_videoMode.value == enabled) return
+        // Video mode removed: always audio for smooth playback.
+        if (_videoMode.value == false) return
         _videoMode.value = enabled
         if (enabled) {
             // Explicitly asking for video again retries a track

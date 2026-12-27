@@ -39,6 +39,8 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
 
     private val playlistRepository = PlaylistRepository(application)
     private val datastoreRepository = DatastoreRepository(application)
+    private val loadGate = HomeShelfLoadGate()
+    private var loadJob: Job? = null
 
 
     init {
@@ -55,8 +57,6 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
      * (LiteMusic-style mood queries, country from system locale).
      * Each shelf fails independently; the page never blanks.
      */
-    private val loadGate = HomeShelfLoadGate()
-    private var loadJob: Job? = null
 
     fun loadShelves(force: Boolean = false) {
         // A newer load (e.g. pull-to-refresh during the first
