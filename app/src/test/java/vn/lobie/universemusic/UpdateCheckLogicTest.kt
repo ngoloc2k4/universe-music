@@ -2,6 +2,7 @@ package vn.lobie.universemusic
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.lobie.universemusic.core.UpdateCheckLogic
@@ -66,6 +67,48 @@ class UpdateCheckLogicTest {
                 incomingId = "1.18.0",
                 ignoredIds = emptyList(),
                 manualCheck = true,
+            )
+        )
+    }
+
+    @Test
+    fun `apk asset is picked by name, not hardcoded`() {
+        // Beta.84 renamed the asset to
+        // UniverseMusic_v1.17.0_beta84.apk; the hardcoded
+        // .../UniverseMusic.apk download URL then 404s, so the
+        // in-app update download always failed.
+        assertEquals(
+            "https://example/beta84",
+            UpdateCheckLogic.pickApkDownloadUrl(
+                listOf(
+                    "SHA256SUMS.txt" to "https://example/sha",
+                    "UniverseMusic_v1.17.0_beta84.apk" to
+                        "https://example/beta84",
+                )
+            )
+        )
+        // Stable carries the store flavor too; never pick it.
+        assertEquals(
+            "https://example/stable",
+            UpdateCheckLogic.pickApkDownloadUrl(
+                listOf(
+                    "UniverseMusic_v1.17.0-store.apk" to
+                        "https://example/store",
+                    "UniverseMusic_v1.17.0.apk" to
+                        "https://example/stable",
+                )
+            )
+        )
+        // Old naming still works; no APK means no URL.
+        assertEquals(
+            "https://example/old",
+            UpdateCheckLogic.pickApkDownloadUrl(
+                listOf("UniverseMusic.apk" to "https://example/old")
+            )
+        )
+        assertNull(
+            UpdateCheckLogic.pickApkDownloadUrl(
+                listOf("SHA256SUMS.txt" to "https://example/sha")
             )
         )
     }
