@@ -162,6 +162,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             // first appearing, and a full topic cache dropped
             // them for the whole session.
             var prefixShelves: List<HomeShelf> = emptyList()
+            var personalShelves: List<HomeShelf> = emptyList()
             var topicShelves: List<HomeShelf> =
                 cached.entries.sortedBy { it.key }.map { it.value }
             var topicDone = cached.size >= queries.size
@@ -170,7 +171,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 if (!loadGate.isCurrent(generation)) return
                 synchronized(publishLock) {
                     if (!loadGate.isCurrent(generation)) return
-                    val merged = (prefixShelves + topicShelves)
+                    val merged = (prefixShelves + personalShelves + topicShelves)
                         .filter { it.songs.isNotEmpty() }
                         .distinctBy { it.title.lowercase() }
                     _uiState.update {
@@ -207,6 +208,64 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
             }
             synchronized(publishLock) { prefixShelves = historyShelf }
             if (historyShelf.isNotEmpty()) publish()
+            // Personalized shelves from play history: top artists
+            // by play count (recency-weighted) plus a related mix
+            // seeded by recent tracks. History previously only
+            // fed Listen again, so recommendations stayed generic
+            // no matter how much was played.
+            if (historySongs.size >= 3) launch {
+                val historyIds = historySongs.map { it.youtubeId }.toSet()
+                val artistScores = mutableMapOf<String, Double>()
+                historySongs.forEachIndexed { index, song ->
+                    val weight = 1.0 / (1.0 + index * 0.05)
+                    song.artists.split(",", "&", "feat.", "ft.")
+                        .map { it.trim() }
+                        .filter { it.length in 2..40 }
+                        .forEach { artist ->
+                            artistScores[artist] =
+                                (artistScores[artist] ?: 0.0) + weight
+                        }
+                }
+                val topArtists = artistScores.entries
+                    .sortedByDescending { it.value }
+                    .take(3).map { it.key }
+                val ds = SongDataSource()
+                val shelves = mutableListOf<HomeShelf>()
+                // Related mix: search recent titles, keep new songs.
+                val seeds = historySongs.take(5)
+                val related = seeds.flatMap { seedSong ->
+                    runCatching {
+                        withTimeoutOrNull(8_000) {
+                            ds.search(seedSong.title + " " + seedSong.artists)
+                        }
+                    }.getOrNull().orEmpty()
+                }.filter { it.youtubeId !in historyIds }
+                    .distinctBy { it.youtubeId }
+                    .shuffled(kotlin.random.Random(seed))
+                    .take(40)
+                if (related.isNotEmpty()) {
+                    shelves += HomeShelf("Gợi ý cho bạn", related)
+                }
+                topArtists.forEach { artist ->
+                    val songs = runCatching {
+                        withTimeoutOrNull(8_000) { ds.search(artist) }
+                    }.getOrNull().orEmpty()
+                        .filter { it.youtubeId !in historyIds }
+                        .distinctBy { it.youtubeId }
+                        .take(40)
+                    if (songs.isNotEmpty()) {
+                        shelves += HomeShelf("Vì bạn nghe $artist", songs)
+                    }
+                }
+                if (shelves.isNotEmpty() &&
+                    loadGate.isCurrent(generation)
+                ) {
+                    synchronized(publishLock) {
+                        personalShelves = shelves
+                    }
+                    publish()
+                }
+            }
             // Real YouTube Music home feed (SimpMusic-style),
             // fetched in parallel with the topic shelves instead
             // of blocking them, cached for a few minutes so
