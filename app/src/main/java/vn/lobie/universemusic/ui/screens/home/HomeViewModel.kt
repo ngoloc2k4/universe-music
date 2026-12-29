@@ -58,6 +58,65 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
      * Each shelf fails independently; the page never blanks.
      */
 
+    // Disk cache of home shelves: show instantly on launch and
+    // only refetch once a day, so reload never blanks the list
+    // or makes the user wait for shelves again.
+    private val shelfCacheFile get() =
+        java.io.File(application.filesDir, "home_shelves_cache.json")
+
+    private fun readShelfCache(): Pair<Long, List<HomeShelf>>? =
+        runCatching {
+            val root = org.json.JSONObject(shelfCacheFile.readText())
+            val at = root.optLong("at")
+            val arr = root.optJSONArray("shelves") ?: return null
+            val shelves = mutableListOf<HomeShelf>()
+            for (i in 0 until arr.length()) {
+                val shelf = arr.optJSONObject(i) ?: continue
+                val songsArr = shelf.optJSONArray("songs") ?: continue
+                val songs = mutableListOf<
+                    vn.lobie.universemusic.models.Song>()
+                for (j in 0 until songsArr.length()) {
+                    val s = songsArr.optJSONObject(j) ?: continue
+                    songs += vn.lobie.universemusic.models.Song(
+                        youtubeId = s.optString("id"),
+                        title = s.optString("title"),
+                        artists = s.optString("artists"),
+                        thumbnailHref = s.optString("thumb"),
+                        duration = s.optString("duration")
+                    )
+                }
+                if (songs.isNotEmpty()) {
+                    shelves += HomeShelf(shelf.optString("title"), songs)
+                }
+            }
+            if (shelves.isEmpty()) null else at to shelves
+        }.getOrNull()
+
+    private fun writeShelfCache(shelves: List<HomeShelf>) {
+        runCatching {
+            val arr = org.json.JSONArray()
+            shelves.forEach { shelf ->
+                val songsArr = org.json.JSONArray()
+                shelf.songs.take(40).forEach { song ->
+                    songsArr.put(org.json.JSONObject()
+                        .put("id", song.youtubeId)
+                        .put("title", song.title)
+                        .put("artists", song.artists)
+                        .put("thumb", song.thumbnailHref)
+                        .put("duration", song.duration))
+                }
+                arr.put(org.json.JSONObject()
+                    .put("title", shelf.title)
+                    .put("songs", songsArr))
+            }
+            shelfCacheFile.writeText(
+                org.json.JSONObject()
+                    .put("at", System.currentTimeMillis())
+                    .put("shelves", arr).toString()
+            )
+        }
+    }
+
     fun loadShelves(force: Boolean = false) {
         // A newer load (e.g. pull-to-refresh during the first
         // load) supersedes the old one: cancel it and let the
@@ -68,6 +127,17 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
         val generation = loadGate.begin()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
+            val cachedDisk = readShelfCache()
+            if (cachedDisk != null) {
+                _uiState.update {
+                    it.copy(shelves = cachedDisk.second,
+                        shelvesLoading = false)
+                }
+                val ageMs = System.currentTimeMillis() - cachedDisk.first
+                // Layout refreshes once a day; within the day the
+                // cached list stays, even on pull-to-refresh.
+                if (ageMs < 24 * 60 * 60 * 1000L) return@launch
+            }
             val locale = java.util.Locale.getDefault()
             // Country from timezone when locale has none useful:
             // a phone in Vietnam with English UI still wants VN.
@@ -180,6 +250,7 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                             shelvesLoading = !topicDone
                         )
                     }
+                    if (merged.size >= 3) writeShelfCache(merged)
                 }
             }
             if (topicShelves.isNotEmpty()) publish()
