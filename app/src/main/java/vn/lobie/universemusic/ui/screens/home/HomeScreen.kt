@@ -518,7 +518,11 @@ fun DashboardShelves(
                     )
                 }
                 rowItemsIndexed(
-                    items = shelves.drop(1),
+                    items = shelves.drop(1).filter { shelf ->
+                        !shelf.title.startsWith("Gợi ý") &&
+                            !shelf.title.startsWith("Vì bạn nghe") &&
+                            shelf.title != "Nghe lại"
+                    }.take(18),
                     key = { _, shelf -> shelf.title }
                 ) { _, shelf ->
                     androidx.compose.material3.FilterChip(
@@ -545,7 +549,10 @@ fun DashboardShelves(
                     start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp
                 )
             )
-            if (shelfIndex % 3 == 1) {
+            val personalShelf = shelf.title == "Nghe lại" ||
+                shelf.title.startsWith("Gợi ý") ||
+                shelf.title.startsWith("Vì bạn nghe")
+            if (!personalShelf && shelfIndex % 3 == 1) {
                 shelf.songs.take(4).forEach { song ->
                     Row(
                         modifier = Modifier
@@ -595,7 +602,11 @@ fun DashboardShelves(
                 ) { index, song ->
                     Card(
                         modifier = Modifier
-                            .width(if (shelfIndex % 3 == 2) 240.dp else 160.dp)
+                            .width(
+                                if (!personalShelf &&
+                                    shelfIndex % 3 == 2
+                                ) 240.dp else 160.dp
+                            )
                             .clickable {
                                 PlayerManager.requestPlayerOpen()
                                 PlayerManager.playQueue(
@@ -611,7 +622,11 @@ fun DashboardShelves(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(if (shelfIndex % 3 == 2) 160.dp else 120.dp)
+                                    .height(
+                                        if (!personalShelf &&
+                                            shelfIndex % 3 == 2
+                                        ) 160.dp else 120.dp
+                                    )
                                     .clip(RoundedCornerShape(12.dp))
                             )
                             Text(
