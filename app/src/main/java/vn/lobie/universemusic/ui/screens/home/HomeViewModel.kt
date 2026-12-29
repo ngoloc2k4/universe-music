@@ -233,26 +233,58 @@ class HomeViewModel(private val application: Application) : AndroidViewModel(app
                 val shelves = mutableListOf<HomeShelf>()
                 // Related mix: search recent titles, keep new songs.
                 val seeds = historySongs.take(5)
-                val related = seeds.flatMap { seedSong ->
-                    runCatching {
-                        withTimeoutOrNull(8_000) {
-                            ds.search(seedSong.title + " " + seedSong.artists)
+                // Re-ranking: entity dedupe, variant filter
+                // (remix/sped-up/lyric/slowed unless history shows
+                // that taste), per-artist cap for diversity.
+                val variantWords = listOf(
+                    "remix", "sped up", "sped-up", "slowed",
+                    "lyric", "nightcore", "8d audio"
+                )
+                val historyText = historySongs.joinToString(" ") {
+                    it.title.lowercase()
+                }
+                fun rerank(
+                    songs: List<vn.lobie.universemusic.models.Song>,
+                    artistCap: Int
+                ) = songs
+                    .filter { it.youtubeId !in historyIds }
+                    .filter { song ->
+                        val title = song.title.lowercase()
+                        variantWords.none { word ->
+                            word in title && word !in historyText
                         }
-                    }.getOrNull().orEmpty()
-                }.filter { it.youtubeId !in historyIds }
+                    }
                     .distinctBy { it.youtubeId }
-                    .shuffled(kotlin.random.Random(seed))
-                    .take(40)
+                    .distinctBy {
+                        it.title.lowercase()
+                            .replace(Regex("[^\\p{L}\\p{N}]"), "")
+                            .ifBlank { it.youtubeId }
+                    }
+                    .groupBy { it.artists.lowercase().trim() }
+                    .values.flatMap { it.take(artistCap) }
+                val related = rerank(
+                    seeds.flatMap { seedSong ->
+                        runCatching {
+                            withTimeoutOrNull(8_000) {
+                                ds.search(
+                                    seedSong.title + " " +
+                                        seedSong.artists
+                                )
+                            }
+                        }.getOrNull().orEmpty()
+                    },
+                    artistCap = 3
+                ).shuffled(kotlin.random.Random(seed)).take(40)
                 if (related.isNotEmpty()) {
                     shelves += HomeShelf("Gợi ý cho bạn", related)
                 }
                 topArtists.forEach { artist ->
-                    val songs = runCatching {
-                        withTimeoutOrNull(8_000) { ds.search(artist) }
-                    }.getOrNull().orEmpty()
-                        .filter { it.youtubeId !in historyIds }
-                        .distinctBy { it.youtubeId }
-                        .take(40)
+                    val songs = rerank(
+                        runCatching {
+                            withTimeoutOrNull(8_000) { ds.search(artist) }
+                        }.getOrNull().orEmpty(),
+                        artistCap = 40
+                    ).take(40)
                     if (songs.isNotEmpty()) {
                         shelves += HomeShelf("Vì bạn nghe $artist", songs)
                     }
