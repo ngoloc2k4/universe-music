@@ -1445,7 +1445,9 @@ object YoutubeDataExtractor {
             val instances = Regex(""""uri"\s*:\s*"(https://[^"]+)"""")
                 .findAll(dynamic).map { it.groupValues[1] }.toList()
                 .ifEmpty { Constants.YoutubeApi.Invidious.INSTANCES }
-            for (instance in instances.take(6)) {
+            for (instance in instances.filter {
+                it.startsWith("https://")
+            }.take(10)) {
                 val url = "$instance/latest_version?id=$videoId&itag=140"
                 val ok = runCatching {
                     val request = okhttp3.Request.Builder().url(url)
@@ -1546,10 +1548,13 @@ object YoutubeDataExtractor {
             return fastUrl
         }
 
+        // Android 7+ (minSdk 24): NewPipe needs API 33+, so old
+        // devices go straight to Piped/Invidious backups.
         if (android.os.Build.VERSION.SDK_INT < 33) {
+            resolvePipedStream(song.youtubeId)?.let { return it }
+            resolveInvidiousStream(song.youtubeId)?.let { return it }
             throw Exception(
-                "${song.youtubeId} : No stream from anonymous clients " +
-                    "and NewPipe fallback needs API 33+"
+                "${song.youtubeId} : No stream from any source"
             )
         }
         printd("${song.youtubeId} : Falling back to NewPipe")
@@ -1572,6 +1577,8 @@ object YoutubeDataExtractor {
             }
         }
 
+        resolvePipedStream(song.youtubeId)?.let { return it }
+        resolveInvidiousStream(song.youtubeId)?.let { return it }
         throw Exception(
             "${song.youtubeId} : Fatal fail. Could not get it after $retries attempts",
             lastError
