@@ -539,7 +539,24 @@ fun DashboardShelves(
             tagSongs = runCatching {
                 vn.lobie.universemusic.data.datasources.SongDataSource()
                     .search(tag.second)
-            }.getOrDefault(emptyList())
+            }.onFailure {
+                vn.lobie.universemusic.core.helpers.LogHelper.printe(
+                    "Tag search failed: ${it.message}"
+                )
+            }.getOrDefault(emptyList()).ifEmpty {
+                runCatching {
+                    vn.lobie.universemusic.core.youtube.YoutubeDataExtractor
+                        .extractSearchResults(
+                            vn.lobie.universemusic.core.youtube
+                                .YoutubeApiClient.search(tag.second)
+                        )
+                }.getOrDefault(emptyList())
+            }.ifEmpty {
+                // Search returned nothing: fall back to songs
+                // already on the homepage shelves.
+                shelves.flatMap { it.songs }
+                    .distinctBy { it.youtubeId }
+            }
             tagLoading = false
         }
         run {
