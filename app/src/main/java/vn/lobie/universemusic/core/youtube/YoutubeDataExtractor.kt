@@ -1370,26 +1370,33 @@ object YoutubeDataExtractor {
         // which only exists on API 33+. On older devices (minSdk 24)
         // that fallback crashes with NoSuchMethodError, so skip it
         // there and never let it take the process down.
-        if (android.os.Build.VERSION.SDK_INT < 33) {
-            // Public API fallbacks on old devices: Piped, then
-            // Invidious, both with dynamically fetched instances.
-            resolvePipedStream(song.youtubeId)?.let { url ->
-                return StreamFormats(audioUrl = url)
-            }
-            resolveInvidiousStream(song.youtubeId)?.let { url ->
-                return StreamFormats(audioUrl = url)
-            }
-            throw Exception(
-                "${song.youtubeId} : No stream from any source"
-            )
+        // Backup chain on every device, not just old ones:
+        // NewPipe (API 33+) -> Piped -> Invidious. Previously
+        // API 33+ devices had NewPipe as the only backup, so
+        // when InnerTube and NewPipe both failed nothing played.
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            printd("${song.youtubeId} : Falling back to NewPipe")
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    resolveNewPipeStreamFormats(song)
+                }
+            }.onSuccess { return it }
+                .onFailure {
+                    printe(
+                        "${song.youtubeId} : NewPipe failed: " +
+                            "${it.message}"
+                    )
+                }
         }
-        printd("${song.youtubeId} : Falling back to NewPipe for streams")
-        return try {
-            withContext(Dispatchers.IO) { resolveNewPipeStreamFormats(song) }
-        } catch (e: Throwable) {
-            printe("${song.youtubeId} : NewPipe fallback failed: ${e.message}")
-            throw Exception("${song.youtubeId} : Stream resolve failed", e)
+        resolvePipedStream(song.youtubeId)?.let { url ->
+            printd("${song.youtubeId} : Piped backup stream")
+            return StreamFormats(audioUrl = url)
         }
+        resolveInvidiousStream(song.youtubeId)?.let { url ->
+            printd("${song.youtubeId} : Invidious backup stream")
+            return StreamFormats(audioUrl = url)
+        }
+        throw Exception("${song.youtubeId} : No stream from any source")
     }
 
     private fun fetchText(url: String): String? = runCatching {
