@@ -1374,7 +1374,7 @@ object YoutubeDataExtractor {
         // NewPipe (API 33+) -> Piped -> Invidious. Previously
         // API 33+ devices had NewPipe as the only backup, so
         // when InnerTube and NewPipe both failed nothing played.
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
+        run {
             printd("${song.youtubeId} : Falling back to NewPipe")
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -1558,15 +1558,6 @@ object YoutubeDataExtractor {
             return fastUrl
         }
 
-        // Android 7+ (minSdk 24): NewPipe needs API 33+, so old
-        // devices go straight to Piped/Invidious backups.
-        if (android.os.Build.VERSION.SDK_INT < 33) {
-            resolvePipedStream(song.youtubeId)?.let { return it }
-            resolveInvidiousStream(song.youtubeId)?.let { return it }
-            throw Exception(
-                "${song.youtubeId} : No stream from any source"
-            )
-        }
         printd("${song.youtubeId} : Falling back to NewPipe")
         repeat(retries) { attempt ->
             try {
