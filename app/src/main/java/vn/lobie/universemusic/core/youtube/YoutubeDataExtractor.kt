@@ -1437,6 +1437,9 @@ object YoutubeDataExtractor {
             null
         }
 
+    /** videoId -> YouTube loudnessDb, for per-track balancing. */
+    val trackLoudnessDb = java.util.concurrent.ConcurrentHashMap<String, Float>()
+
     private suspend fun resolveInvidiousStream(videoId: String): String? =
         withContext(Dispatchers.IO) {
             val dynamic = fetchText(
@@ -1516,6 +1519,13 @@ object YoutubeDataExtractor {
             ?: return null
         val audioMimeType =
             bestAudio["mimeType"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val loudness = bestAudio["loudnessDb"]?.jsonPrimitive
+            ?.contentOrNull?.toFloatOrNull()
+        val vid = root["videoDetails"]?.safeObject()
+            ?.get("videoId")?.jsonPrimitive?.contentOrNull
+        if (loudness != null && !vid.isNullOrBlank()) {
+            trackLoudnessDb[vid] = loudness
+        }
 
         return StreamFormats(
             audioUrl = audioUrl,

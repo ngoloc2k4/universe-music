@@ -27,16 +27,25 @@ object VolumeLogic {
     fun compute(
         volumePercent: Int,
         normalizeAudio: Boolean,
-        volumeDb: Int
+        volumeDb: Int,
+        // Per-track loudness from YouTube (loudnessDb): positive =
+        // track mastered louder than reference. Balancing applies
+        // the inverse so loud and quiet tracks land together.
+        trackLoudnessDb: Float = 0f
     ): Output {
         val percent = volumePercent.coerceIn(
             Constants.Player.Volume.MIN_PERCENT,
             Constants.Player.Volume.MAX_PERCENT
         )
-        val effectiveDb = if (normalizeAudio) {
-            volumeDb.coerceIn(-12, 12)
+        val trackGainDb = if (normalizeAudio) {
+            (-trackLoudnessDb).coerceIn(-12f, 12f)
         } else {
-            0
+            0f
+        }
+        val effectiveDb = if (normalizeAudio) {
+            volumeDb.coerceIn(-12, 12) + trackGainDb
+        } else {
+            0f
         }
         val basePercent = min(percent, Constants.Player.Volume.BOOST_THRESHOLD)
         val attenuation = if (effectiveDb < 0) {
@@ -50,7 +59,7 @@ object VolumeLogic {
             0,
             percent - Constants.Player.Volume.BOOST_THRESHOLD
         ) * 10
-        val enhancerGainMb = boostGainMb + max(0, effectiveDb) * 100
+        val enhancerGainMb = boostGainMb + (max(0f, effectiveDb) * 100).toInt()
         return Output(baseVolume, enhancerGainMb)
     }
 }
