@@ -308,6 +308,7 @@ fun SettingsScreen(
                     }
                     }
 
+                    if (settingsPage == "account") {
                     SettingsSection(
                         title = stringResource(R.string.account)
                     ) {
@@ -337,8 +338,8 @@ fun SettingsScreen(
                         )
                     }
 
+                    }
                     if (settingsPage == "region") {
-                    if (settingsPage == "account") {
                     SettingsSection(
                         title = stringResource(R.string.account_and_region)
                     ) {
@@ -451,7 +452,6 @@ fun SettingsScreen(
                                 confirmButton = {}
                             )
                         }
-                    }
                     }
                     }
 
