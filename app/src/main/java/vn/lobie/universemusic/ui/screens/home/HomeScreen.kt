@@ -505,7 +505,44 @@ fun DashboardShelves(
         var selectedMood by androidx.compose.runtime.remember {
             androidx.compose.runtime.mutableStateOf<String?>(null)
         }
-        if (shelves.isNotEmpty()) {
+        // Fixed tag cards: always present, no cache/load needed
+        // (slow on Android 7). Tapping a tag loads every song
+        // related to it in one full list.
+        val fixedTags = listOf(
+            "K-Pop" to "kpop hits", "US-UK" to "us uk top hits",
+            "V-Pop" to "vpop hits", "Nhạc trẻ" to "nhạc trẻ việt nam",
+            "Ballad" to "ballad việt", "EDM" to "edm hits",
+            "Remix" to "nhạc remix việt", "Lo-fi" to "lofi chill",
+            "Acoustic" to "acoustic việt", "Rap Việt" to "rap việt",
+            "Hip-hop" to "hip hop hits", "R&B" to "rnb hits",
+            "Rock" to "rock hits", "Indie" to "indie việt",
+            "Nhạc phim" to "nhạc phim việt", "Bolero" to "bolero",
+            "Nhạc vàng" to "nhạc vàng", "Dân ca" to "dân ca việt",
+            "J-Pop" to "jpop hits", "C-Pop" to "cpop hits",
+            "Latin" to "latin hits", "Jazz" to "jazz",
+            "Piano" to "piano không lời", "Workout" to "workout music",
+            "Thư giãn" to "nhạc thư giãn", "Tập trung" to "focus music"
+        )
+        var tagSongs by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf<List<vn.lobie.universemusic.models.Song>>(emptyList())
+        }
+        var tagLoading by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableStateOf(false)
+        }
+        androidx.compose.runtime.LaunchedEffect(selectedMood) {
+            val tag = fixedTags.firstOrNull { it.first == selectedMood }
+            if (tag == null) {
+                tagSongs = emptyList()
+                return@LaunchedEffect
+            }
+            tagLoading = true
+            tagSongs = runCatching {
+                vn.lobie.universemusic.data.datasources.SongDataSource()
+                    .search(tag.second)
+            }.getOrDefault(emptyList())
+            tagLoading = false
+        }
+        run {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -518,29 +555,69 @@ fun DashboardShelves(
                     )
                 }
                 rowItemsIndexed(
-                    items = shelves.drop(1).filter { shelf ->
-                        !shelf.title.startsWith("Gợi ý") &&
-                            !shelf.title.startsWith("Vì bạn nghe") &&
-                            shelf.title != "Nghe lại"
-                    }.take(18),
-                    key = { _, shelf -> shelf.title }
-                ) { _, shelf ->
+                    items = fixedTags,
+                    key = { _, tag -> tag.first }
+                ) { _, tag ->
                     androidx.compose.material3.FilterChip(
-                        selected = selectedMood == shelf.title,
+                        selected = selectedMood == tag.first,
                         onClick = {
                             selectedMood =
-                                if (selectedMood == shelf.title) null
-                                else shelf.title
+                                if (selectedMood == tag.first) null
+                                else tag.first
                         },
-                        label = { Text(shelf.title) }
+                        label = { Text(tag.first) }
                     )
                 }
             }
         }
-        val visibleShelves = if (selectedMood == null) shelves
-            else shelves.filter {
-                it.title == selectedMood || it == shelves.firstOrNull()
+        if (selectedMood != null) {
+            Text(
+                selectedMood!!,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(
+                    start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp
+                )
+            )
+            if (tagLoading) {
+                Text(
+                    stringResource(R.string.loading_recommendations),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
             }
+            tagSongs.forEach { song ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            PlayerManager.requestPlayerOpen()
+                            PlayerManager.playMix(song)
+                        }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                ) {
+                    AsyncImage(
+                        model = song.thumbnailHref,
+                        contentDescription = song.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(56.dp)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                    )
+                    Column(modifier = Modifier.padding(start = 12.dp)) {
+                        Text(song.title, maxLines = 1)
+                        Text(
+                            song.artists,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+        val visibleShelves = if (selectedMood == null) shelves
+            else emptyList()
         visibleShelves.forEachIndexed { shelfIndex, shelf ->
             Text(
                 shelf.title,
