@@ -169,142 +169,6 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     SettingsSection(
-                        title = stringResource(R.string.app_info)
-                    ) {
-                        SettingsItem(
-                            title = stringResource(R.string.current_version),
-                            subtitle = VersionManager.getVersionName(),
-                            leadingIcon = info,
-                            onClick = { }
-                        )
-                        SettingSpacer()
-                        SettingsItem(
-                            title = stringResource(R.string.github_setting_item_title),
-                            subtitle = stringResource(R.string.github_setting_item_subtitle),
-                            leadingIcon = github,
-                            onClick = { runCatching { uriHandler.openUri(Constants.Url.Github.REPO) } }
-                        )
-                        SettingSpacer()
-                        SettingsItem(
-                            title = stringResource(R.string.discord_setting_item_title),
-                            subtitle = stringResource(R.string.discord_setting_item_subtitle),
-                            leadingIcon = discord,
-                            onClick = { runCatching { uriHandler.openUri(Constants.Url.DISCORD_INVITE) } }
-                        )
-                    }
-
-
-                    run {
-                        SettingsSection(
-                            title = stringResource(R.string.diagnostics)
-                        ) {
-                            SettingsItem(
-                                title = stringResource(R.string.show_logs),
-                                subtitle = stringResource(R.string.view_the_recorded_diagnostics_logs),
-                                leadingIcon = text_snippet,
-                                onClick = {
-                                    settingsViewModel.updateShowDiagnosticsLogsSheet(true)
-                                }
-                            )
-                            SettingSpacer()
-                            val logServerUrl by DiagnosticLogServer.url
-                                .collectAsStateWithLifecycle()
-                            val logPublicUrl by DiagnosticLogServer.publicUrl
-                                .collectAsStateWithLifecycle()
-                            val logDisplayUrl = logPublicUrl ?: logServerUrl
-                            var showLogQr by androidx.compose.runtime.remember {
-                                androidx.compose.runtime.mutableStateOf(false)
-                            }
-                            var qrLogUrl by androidx.compose.runtime.remember {
-                                androidx.compose.runtime.mutableStateOf<String?>(null)
-                            }
-                            val clipboard = androidx.compose.ui.platform
-                                .LocalClipboardManager.current
-                            BooleanSettingItem(
-                                title = stringResource(R.string.live_log_server),
-                                subtitle = logDisplayUrl
-                                    ?: stringResource(R.string.live_log_server_subtitle),
-                                leadingIcon = text_snippet,
-                                value = logServerUrl != null,
-                                onToggle = { enabled ->
-                                    DiagnosticLogServer.setEnabled(application, enabled)
-                                }
-                            )
-                            listOfNotNull(
-                                logServerUrl?.let {
-                                    stringResource(R.string.copy_log_address_local) to it
-                                },
-                                logPublicUrl?.let {
-                                    stringResource(R.string.copy_log_address_online) to it
-                                }
-                            ).forEach { (label, url) ->
-                                SettingSpacer()
-                                SettingsItem(
-                                    title = label,
-                                    subtitle = url,
-                                    leadingIcon = text_snippet,
-                                    onClick = {
-                                        clipboard.setText(
-                                            androidx.compose.ui.text.AnnotatedString(url)
-                                        )
-                                        android.widget.Toast.makeText(
-                                            application,
-                                            R.string.log_address_copied,
-                                            android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
-                                )
-                                SettingSpacer()
-                                SettingsItem(
-                                    title = stringResource(R.string.show_log_qr),
-                                    subtitle = url,
-                                    leadingIcon = text_snippet,
-                                    onClick = {
-                                        qrLogUrl = url
-                                        showLogQr = true
-                                    }
-                                )
-                            }
-                            if (showLogQr && qrLogUrl != null) {
-                                LogServerQrDialog(
-                                    url = qrLogUrl!!,
-                                    onDismiss = { showLogQr = false }
-                                )
-                            }
-                        }
-                    }
-
-
-                    SettingsSection(
-                        title = stringResource(R.string.account)
-                    ) {
-                        if (settingsViewModel.isLoggedIn()) {
-                            SettingsItem(
-                                title = stringResource(R.string.log_out),
-                                subtitle = stringResource(R.string.logged_in_message),
-                                leadingIcon = logout,
-                                onClick = settingsViewModel::logOut
-                            )
-                        } else {
-                            SettingsItem(
-                                title = stringResource(R.string.log_in),
-                                subtitle = stringResource(R.string.logged_out_message),
-                                leadingIcon = login,
-                                onClick = openAuthScreen
-                            )
-                        }
-                        SettingSpacer()
-                        SettingsItem(
-                            title = stringResource(R.string.clear_login_info),
-                            subtitle = stringResource(R.string.clear_login_message),
-                            leadingIcon = delete,
-                            onClick = {
-                                settingsViewModel.updateShowLoginClearConfirm(true)
-                            }
-                        )
-                    }
-
-                    SettingsSection(
                         title = stringResource(R.string.general)
                     ) {
                         SettingsItem(
@@ -358,15 +222,37 @@ fun SettingsScreen(
                     }
 
                     SettingsSection(
+                        title = stringResource(R.string.account)
+                    ) {
+                        if (settingsViewModel.isLoggedIn()) {
+                            SettingsItem(
+                                title = stringResource(R.string.log_out),
+                                subtitle = stringResource(R.string.logged_in_message),
+                                leadingIcon = logout,
+                                onClick = settingsViewModel::logOut
+                            )
+                        } else {
+                            SettingsItem(
+                                title = stringResource(R.string.log_in),
+                                subtitle = stringResource(R.string.logged_out_message),
+                                leadingIcon = login,
+                                onClick = openAuthScreen
+                            )
+                        }
+                        SettingSpacer()
+                        SettingsItem(
+                            title = stringResource(R.string.clear_login_info),
+                            subtitle = stringResource(R.string.clear_login_message),
+                            leadingIcon = delete,
+                            onClick = {
+                                settingsViewModel.updateShowLoginClearConfirm(true)
+                            }
+                        )
+                    }
+
+                    SettingsSection(
                         title = stringResource(R.string.account_and_region)
                     ) {
-                        SettingsItem(
-                            title = stringResource(R.string.log_in),
-                            subtitle = stringResource(R.string.log_in_sync_subtitle),
-                            leadingIcon = info,
-                            onClick = openAuthScreen
-                        )
-                        SettingSpacer()
                         val context = LocalContext.current
                         var showLanguageDialog by androidx.compose.runtime.remember {
                             androidx.compose.runtime.mutableStateOf(false)
@@ -899,6 +785,111 @@ fun SettingsScreen(
                                     settingsViewModel.updateShowUpdateChannelSheet(true)
                                 }
                             )
+                        }
+                    }
+
+                    SettingsSection(
+                        title = stringResource(R.string.app_info)
+                    ) {
+                        SettingsItem(
+                            title = stringResource(R.string.current_version),
+                            subtitle = VersionManager.getVersionName(),
+                            leadingIcon = info,
+                            onClick = { }
+                        )
+                        SettingSpacer()
+                        SettingsItem(
+                            title = stringResource(R.string.github_setting_item_title),
+                            subtitle = stringResource(R.string.github_setting_item_subtitle),
+                            leadingIcon = github,
+                            onClick = { runCatching { uriHandler.openUri(Constants.Url.Github.REPO) } }
+                        )
+                        SettingSpacer()
+                        SettingsItem(
+                            title = stringResource(R.string.discord_setting_item_title),
+                            subtitle = stringResource(R.string.discord_setting_item_subtitle),
+                            leadingIcon = discord,
+                            onClick = { runCatching { uriHandler.openUri(Constants.Url.DISCORD_INVITE) } }
+                        )
+                    }
+
+                    run {
+                        SettingsSection(
+                            title = stringResource(R.string.diagnostics)
+                        ) {
+                            SettingsItem(
+                                title = stringResource(R.string.show_logs),
+                                subtitle = stringResource(R.string.view_the_recorded_diagnostics_logs),
+                                leadingIcon = text_snippet,
+                                onClick = {
+                                    settingsViewModel.updateShowDiagnosticsLogsSheet(true)
+                                }
+                            )
+                            SettingSpacer()
+                            val logServerUrl by DiagnosticLogServer.url
+                                .collectAsStateWithLifecycle()
+                            val logPublicUrl by DiagnosticLogServer.publicUrl
+                                .collectAsStateWithLifecycle()
+                            val logDisplayUrl = logPublicUrl ?: logServerUrl
+                            var showLogQr by androidx.compose.runtime.remember {
+                                androidx.compose.runtime.mutableStateOf(false)
+                            }
+                            var qrLogUrl by androidx.compose.runtime.remember {
+                                androidx.compose.runtime.mutableStateOf<String?>(null)
+                            }
+                            val clipboard = androidx.compose.ui.platform
+                                .LocalClipboardManager.current
+                            BooleanSettingItem(
+                                title = stringResource(R.string.live_log_server),
+                                subtitle = logDisplayUrl
+                                    ?: stringResource(R.string.live_log_server_subtitle),
+                                leadingIcon = text_snippet,
+                                value = logServerUrl != null,
+                                onToggle = { enabled ->
+                                    DiagnosticLogServer.setEnabled(application, enabled)
+                                }
+                            )
+                            listOfNotNull(
+                                logServerUrl?.let {
+                                    stringResource(R.string.copy_log_address_local) to it
+                                },
+                                logPublicUrl?.let {
+                                    stringResource(R.string.copy_log_address_online) to it
+                                }
+                            ).forEach { (label, url) ->
+                                SettingSpacer()
+                                SettingsItem(
+                                    title = label,
+                                    subtitle = url,
+                                    leadingIcon = text_snippet,
+                                    onClick = {
+                                        clipboard.setText(
+                                            androidx.compose.ui.text.AnnotatedString(url)
+                                        )
+                                        android.widget.Toast.makeText(
+                                            application,
+                                            R.string.log_address_copied,
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                )
+                                SettingSpacer()
+                                SettingsItem(
+                                    title = stringResource(R.string.show_log_qr),
+                                    subtitle = url,
+                                    leadingIcon = text_snippet,
+                                    onClick = {
+                                        qrLogUrl = url
+                                        showLogQr = true
+                                    }
+                                )
+                            }
+                            if (showLogQr && qrLogUrl != null) {
+                                LogServerQrDialog(
+                                    url = qrLogUrl!!,
+                                    onDismiss = { showLogQr = false }
+                                )
+                            }
                         }
                     }
 
