@@ -328,7 +328,14 @@ object PlayerManager {
         }
 
         val currentSong = getCurrentSong() ?: return
-        startMix(videoId = currentSong.youtubeId, replaceQueue = false)
+        // Rebuild the playlist around the playing track: it goes
+        // first and keeps playing at the same position, every
+        // track after it is new Mix content.
+        startMix(
+            videoId = currentSong.youtubeId,
+            seedSong = currentSong,
+            replaceQueue = true
+        )
     }
 
     private fun disableMix() {
@@ -378,11 +385,32 @@ object PlayerManager {
                     check(!settings.offlineMode)
                 }
 
-                val page = songDataSource.getMix(
-                    settings = settings,
-                    videoId = videoId,
-                    playlistId = playlistId
-                )
+                val page = runCatching {
+                    songDataSource.getMix(
+                        settings = settings,
+                        videoId = videoId,
+                        playlistId = playlistId
+                    )
+                }.getOrNull()?.takeIf { it.songs.isNotEmpty() }
+                    ?: run {
+                        // Mix endpoint failed/empty: fall back to
+                        // related search seeded by the playing
+                        // track so the button still rebuilds.
+                        val seed = seedSong ?: getCurrentSong()
+                        val related = if (seed != null) {
+                            runCatching {
+                                songDataSource.search(
+                                    seed.title + " " + seed.artists
+                                )
+                            }.getOrDefault(emptyList())
+                        } else {
+                            emptyList()
+                        }
+                        vn.lobie.universemusic.models.youtube.MixPage(
+                            songs = related,
+                            continuation = null
+                        )
+                    }
                 check(page.songs.isNotEmpty())
 
                 withContext(Dispatchers.Main.immediate) {
