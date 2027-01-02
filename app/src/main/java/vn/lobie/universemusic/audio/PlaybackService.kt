@@ -188,6 +188,9 @@ class PlaybackService : MediaLibraryService() {
             ) {
                 LogHelper.printd("Track transition reason=$reason id=${mediaItem?.mediaId}")
                 mediaItem?.mediaId?.let { startSponsorBlockSkip(it); startCrossfadeWatch(it) }
+                // Per-track balancing: re-apply volume with this
+                // track's loudness so loud/quiet tracks match.
+                applyAppVolume(currentVolumePercent)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT ||
                     mediaItem?.mediaId != freshStreamRetryTrackId
                 ) {
@@ -346,10 +349,19 @@ class PlaybackService : MediaLibraryService() {
         // Percent volume, balancing toggle and fixed dB offset are
         // combined exactly once in VolumeLogic; the enhancer only
         // ever carries boost plus a positive dB offset.
+        val trackId = if (::player.isInitialized) {
+            player.currentMediaItem?.mediaId
+        } else {
+            null
+        }
         val output = VolumeLogic.compute(
             currentVolumePercent,
             normalizeAudio,
-            volumeDb
+            volumeDb,
+            trackId?.let {
+                vn.lobie.universemusic.core.youtube
+                    .YoutubeDataExtractor.trackLoudnessDb[it]
+            } ?: 0f
         )
         baseVolume = output.baseVolume
         if (!::player.isInitialized) return
