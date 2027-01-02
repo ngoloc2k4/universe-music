@@ -6,3 +6,6 @@
 -dontwarn org.mozilla.javascript.tools.**
 
 -dontwarn javax.script.**
+-dontwarn jdk.dynalink.**
+-dontwarn java.lang.invoke.**
+-dontwarn org.mozilla.javascript.optimizer.**
